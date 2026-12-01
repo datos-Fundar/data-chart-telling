@@ -120,14 +120,13 @@ function buildMarks<TData extends Record<string, unknown>>(
 	const labelOf = (labels: NonNullable<typeof state.valueLabels>) => {
 		const shape = labels.label(
 			env,
-			(row) => `${contextOf(row).name}
-${shareText(row)}`,
+			(row) => ({ name: contextOf(row).name, value: shareText(row), between: '\n' }),
 			{ fontSize: look.fontSize }
 		) as BoxLabelConfig;
 		return {
 			...shape,
 			styles: { lineHeight: look.lineHeight, ...shape.styles },
-			fit: { padding: look.padding, fallback: (row: ProcessedRow) => shareText(row) }
+			fit: { padding: look.padding, fallback: (row: ProcessedRow) => labels.write(shareText(row)) }
 		};
 	};
 

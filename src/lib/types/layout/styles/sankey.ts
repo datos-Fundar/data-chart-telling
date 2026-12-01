@@ -1,4 +1,4 @@
-import type { BarValueLabel, WithValues } from '$lib/types/layout/styles/values';
+import type { BarValueLabel, NamedValues, WithValues } from '$lib/types/layout/styles/values';
 import type { ArrangementAwarePlotStylesConfig } from '$lib/types/layout/styles/arrangement';
 import type { FlowArrangementOptions } from '$lib/types/arrangements/flow';
 import type { FlowEnd } from '$lib/types/plots/families/graph';
@@ -42,7 +42,8 @@ export type SankeyStylesConfig = WithValues<
 	ArrangementAwarePlotStylesConfig<FlowArrangementOptions>,
 	BarValueLabel,
 	'value',
-	SankeyRowContext
+	SankeyRowContext,
+	NamedValues
 > & {
 	nodes?: SankeyNodeStyle;
 	links?: SankeyLinkStyle;

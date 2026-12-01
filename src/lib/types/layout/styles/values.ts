@@ -50,10 +50,24 @@ export type WithValues<
 	TStyles,
 	TLabel extends MarkerLabelConfig,
 	TPart extends string = 'value',
-	TContext extends PlotRowContext = PlotRowContext
+	TContext extends PlotRowContext = PlotRowContext,
+	TExtra extends object = object
 > = Omit<TStyles, 'values'> & {
-	values?: ValuesStyle<TLabel, TPart, TContext>;
+	values?: ValuesStyle<TLabel, TPart, TContext> & TExtra;
 };
+
+/** What the plot kinds that write a name beside a value (a sankey's node, a treemap's tile) add to `styles.values`. */
+export type NamedValues = {
+	/** The widest a name is written, in px: a longer one is cut short with an ellipsis, and the value stays whole. */
+	maxNameWidth?: number;
+};
+
+/**
+ * A label that writes a name beside its value, as a plot kind hands it to `label()`: both as they are, for it to
+ * swap (`replace`), cut (`maxNameWidth`, `maxWidth`) and join. `between` is what goes between them: a line break in
+ * a `'box'` layout, a space else.
+ */
+export type LabelParts = { name: string; value: string; between?: string };
 
 export type ValuesStyle<
 	TLabel extends MarkerLabelConfig = MarkerLabelConfig,

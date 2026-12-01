@@ -103,3 +103,20 @@ export const DarkLabels: Story = {
 		scales: { color: { scheme: ['#ffe082', '#80cbc4', '#ef9a9a'] } }
 	}
 };
+
+/** `replace` swaps text in a tile's name, here to shorten the longest ones. */
+export const ShortenNames: Story = {
+	args: {
+		...BASE,
+		styles: {
+			values: {
+				show: true,
+				replace: {
+					'Wholesale and retail trade': 'Retail',
+					'Banking and finance': 'Finance',
+					'Food and beverages': 'Food'
+				}
+			}
+		} satisfies AxisBasedStylesConfig
+	}
+};

@@ -20,7 +20,9 @@ A label writes the value it labels - its row context's `value` - as `decimals`, 
 styles: { values: { decimals: 1, signDisplay: 'always', suffix: ' yrs' } }
 ```
 
-`maxWidth` cuts a label wider than that many px short with an ellipsis - a series' name at the end of a line, say - and the plot's margin keeps room for no more than it. `replace` swaps text in what a label says, before it is cut - a list of `[pattern, replacement]` pairs, or a record of text to its replacement, as in a [legend's labels](legend.md#rewriting-the-labels): `replace: { 'Ciudad Autónoma de Buenos Aires': 'CABA' }`.
+`maxWidth` cuts a label wider than that many px short with an ellipsis - a series' name at the end of a line, say - and the plot's margin keeps room for no more than it. `replace` swaps text in what a label says, before it is cut - a list of `[pattern, replacement]` pairs, or a record of text to its replacement, as in a [legend's labels](legend.md#rewriting-the-labels): `replace: { 'Ciudad Autónoma de Buenos Aires': 'CABA' }`. Both reach every label the plot writes, and a label of a name beside its value (a node's, a tile's) is swapped part by part and cut as a whole.
+
+`maxNameWidth` cuts only the name of those labels and leaves the value whole: on `SankeyPlot` and `TreemapPlot`, the plots that write one.
 
 `format(context, number)` writes anything else. `context` is what the plot knows of the labelled row (see [Row context](state.md#row-context)): the `value` the label writes, its `series`, its `row` with the other fields of the data, and what the plot kind works out, such as a histogram bin's `count` or a treemap tile's `share`; `number` writes a value as the fields above ask.
 

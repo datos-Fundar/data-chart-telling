@@ -1,4 +1,8 @@
-import type { ArrangementAwarePlotStylesConfig, WithValues } from '$lib/types/layout/styles';
+import type {
+	ArrangementAwarePlotStylesConfig,
+	NamedValues,
+	WithValues
+} from '$lib/types/layout/styles';
 import type { BoxLabelConfig } from '$lib/types/markers/labels/box';
 import type { TreemapArrangementOptions } from '$lib/types/arrangements/treemap';
 import type { GraphPlotProps, GraphPlotCoreProps } from '$lib/types/plots/families/graph';
@@ -25,7 +29,8 @@ type TreemapStyles = WithValues<
 	ArrangementAwarePlotStylesConfig<TreemapArrangementOptions>,
 	BoxLabelConfig,
 	'value',
-	TreemapRowContext
+	TreemapRowContext,
+	NamedValues
 >;
 
 /** What a `TreemapPlot`'s `tooltip.format` gets - see {@link TreemapRowContext}. */

@@ -452,6 +452,14 @@ describe('SankeyPlot - the text of the node labels', () => {
 		expect(textsOf(ran)).toContain('City of CABA 60');
 	});
 
+	test('maxNameWidth cuts the name and leaves the value whole', () => {
+		const ran = run(GRAPH, { styles: { values: { maxNameWidth: 30 } } });
+		const texts = textsOf(ran);
+		expect(texts.filter((text) => text.includes('…')).length).toBeGreaterThan(0);
+		expect(texts.every((text) => /\d$/.test(text))).toBe(true);
+		expect(texts).toContain('GBA 90');
+	});
+
 	test('maxWidth cuts the whole label, each line of a boxed one on its own', () => {
 		const beside = run(GRAPH, { styles: { values: { maxWidth: 40 } } });
 		expect(textsOf(beside).every((text) => !text.includes('Interior'))).toBe(true);

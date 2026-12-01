@@ -10,7 +10,13 @@ import { TextFormat } from '$lib/utils/TextFormat';
 import { RowContext } from '$lib/phases/context/RowContext';
 import type { PlotRowContext } from '$lib/types/layout/context';
 import type { PlotStylesConfig } from '$lib/types/configuration/styling';
-import type { ValuePartOptions, ValuesFontStyle, ValuesStyle } from '$lib/types/layout/styles';
+import type {
+	LabelParts,
+	NamedValues,
+	ValuePartOptions,
+	ValuesFontStyle,
+	ValuesStyle
+} from '$lib/types/layout/styles';
 import type { ValueLabelsOptions } from '$lib/types/phases/styles/phase';
 import type { Series } from '$lib/types/plots/data/common';
 import type { FontStyle, StrokeStyle } from '$lib/types/plots/styling';
@@ -76,6 +82,8 @@ export class ValueLabels {
 	readonly #cfg: PlotStylesConfig;
 	/** A label's whole text as `replace` and `maxWidth` ask, each of its lines on its own. */
 	readonly #fit: (text: string) => string;
+	/** A label of a name and a value as `replace`, `maxNameWidth` and `maxWidth` write it. */
+	readonly #join: (parts: LabelParts) => string;
 
 	constructor(
 		values: ValuesStyle | undefined,
@@ -104,13 +112,22 @@ export class ValueLabels {
 			...ValueLabels.contextOf(row, series),
 			...(part ? { part } : {})
 		});
-		// Then swapped by `replace` and cut to `maxWidth`, measured at the labels' own size.
+		// Then swapped by `replace` and cut to `maxWidth`, measured at the labels' own size, each line on its own.
 		const size = typeof values?.fontStyle?.fontSize === 'number' ? values.fontStyle.fontSize : 12;
-		const fit = TextFormat.of(
-			TextFormat.displayOf(values),
-			(text) => Box.ofText(text, size, cfg).width
+		const measure = (text: string) => Box.ofText(text, size, cfg).width;
+		const { replace, maxWidth } = TextFormat.displayOf(values);
+		const lines = (write: (text: string) => string) => (text: string) =>
+			text.split('\n').map(write).join('\n');
+		const swap = lines(TextFormat.of({ replace }, measure));
+		const cut = lines(TextFormat.of({ maxWidth }, measure));
+		const nameOf = TextFormat.of(
+			{ replace, maxWidth: (values as NamedValues | undefined)?.maxNameWidth },
+			measure
 		);
-		this.#fit = (text) => text.split('\n').map(fit).join('\n');
+		this.#fit = (text) => cut(swap(text));
+		// A name beside its value: each swapped, the name cut to its own width, then both to the label's.
+		this.#join = ({ name, value, between }) =>
+			cut(`${nameOf(name)}${between ?? (this.layout === 'box' ? '\n' : ' ')}${swap(value)}`);
 		// The author's format writes from the row's context; a kind's own default, from the value it labels.
 		const writer =
 			(write: ValuesStyle['format']): ValueLabels['format'] =>
@@ -213,13 +230,18 @@ export class ValueLabels {
 	}
 
 	/**
-	 * A label that writes more than the row's value - a node's name beside it: what `around` makes of the value's
-	 * text, with `replace` and `maxWidth` applied to the whole of it.
+	 * The text of a row's `part` as its format writes it, before `replace` and `maxWidth`: what a label that writes
+	 * more than the value (a name beside it) hands to `label()` as its `value`, which then applies them to the whole.
 	 */
-	textWith(row: object, around: (value: string) => string, part = 'value'): string {
+	value(row: object, part = 'value'): string {
 		const value = ValueLabels.valueIn(row, part);
 		const raw = this.#part(part)?.raw;
-		return this.#fit(around(value === undefined || !raw ? '' : raw(value, row, undefined, part)));
+		return value === undefined || !raw ? '' : raw(value, row, undefined, part);
+	}
+
+	/** A text a plot kind writes itself - a value as no format of the labels writes it - as `replace` and `maxWidth` ask. */
+	write(text: string): string {
+		return this.#fit(text);
 	}
 
 	/** A plot's value labels: `values` over `options`, the kind's own defaults, their reach read off `state`. */
@@ -257,11 +279,12 @@ export class ValueLabels {
 	/**
 	 * The `label` a plot kind's shapes write their value in, in this plot's {@link layout}: `text`, over what every
 	 * label shares ({@link hooks}). Inside its shape a label takes no `fill` of its own, so it is written in the color
-	 * that reads best on the shape; past it, the plot's `fill`.
+	 * that reads best on the shape; past it, the plot's `fill`. `text` is a value on its own, as `text(row)` writes
+	 * it, or a name beside one ({@link LabelParts}), which `label()` swaps, cuts and joins as the author asks.
 	 */
 	label<TLabel extends MarkerLabelConfig = MarkerLabelConfig>(
 		env: AxisPlotEnv,
-		text: (row: ProcessedRow) => string,
+		text: (row: ProcessedRow) => string | LabelParts,
 		defaults: {
 			fill?: string;
 			fontSize?: number;
@@ -281,7 +304,10 @@ export class ValueLabels {
 			...this.placement,
 			...(picked ? { select: (row: ProcessedRow) => picked.has(row) } : {}),
 			layout: this.layout,
-			text,
+			text: (row: ProcessedRow) => {
+				const written = text(row);
+				return typeof written === 'string' ? written : this.#join(written);
+			},
 			fitMargins: onShape ? undefined : fitMargins,
 			styles: {
 				...shared,

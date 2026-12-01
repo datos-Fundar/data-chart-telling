@@ -207,11 +207,8 @@ export function buildMarks(state: State, env: SankeyPlotEnv): AxisBasedMarkersCo
 function labelOf(state: State, env: SankeyPlotEnv): BarMarkerConfig['label'] {
 	const labels = state.valueLabels?.show ? state.valueLabels : undefined;
 	if (!labels) return undefined;
-	const between = labels.layout === 'box' ? '\n' : ' ';
 	const graph = state.graph;
-	const text = (row: ProcessedRow) =>
-		labels.textWith(row, (value) => `${context(row).name}${between}${value}`);
-	return labels.label(env, text, {
+	return labels.label(env, (row) => ({ name: context(row).name, value: labels.value(row) }), {
 		fontSize: env.cfg.sankey.fontSize,
 		...(graph?.end
 			? { seriesColor: (row: ProcessedRow) => state.colorForSeries!(String(row[SERIES_KEY])) }

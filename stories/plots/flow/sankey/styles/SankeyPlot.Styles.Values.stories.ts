@@ -155,3 +155,16 @@ export const LinkShares: Story = {
 export const NoLabels: Story = {
 	args: { styles: { values: { show: false } } }
 };
+
+/**
+ * `replace` swaps text in a label - its name and its value alike - and `maxWidth` cuts the whole label, so a narrow
+ * one loses the end of its value too.
+ */
+export const LabelsReplacedAndCut: Story = {
+	args: { styles: { values: { replace: { Torgersen: 'Torg.' }, maxWidth: 55 } } }
+};
+
+/** `maxNameWidth` cuts the name alone and leaves the value whole. */
+export const CutName: Story = {
+	args: { styles: { values: { maxNameWidth: 40 } } }
+};

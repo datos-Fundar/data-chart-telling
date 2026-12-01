@@ -140,6 +140,28 @@ describe('TreemapPlot', () => {
 		expect(resto?.[resto.length - 1]).toBe('42,1%');
 	});
 
+	test('replace swaps the name and the share, and maxNameWidth cuts the name alone', async () => {
+		const swapped = await render(TreemapPlot, {
+			...props,
+			styles: { values: { replace: { Resto: 'Others', '%': ' percent' } } }
+		});
+		const swappedSvg = await waitForSvg(swapped.container);
+		await expect.poll(() => labels(swappedSvg).length).toBeGreaterThan(0);
+		const others = labels(swappedSvg).find((lines) => lines.includes('Others'));
+		expect(others?.[others.length - 1]).toBe('42,1 percent');
+		swapped.unmount();
+
+		const { container } = await render(TreemapPlot, {
+			...props,
+			styles: { values: { maxNameWidth: 30 } }
+		});
+		const svg = await waitForSvg(container);
+		await expect.poll(() => labels(svg).length).toBeGreaterThan(0);
+		const cut = labels(svg).find((lines) => lines.some((line) => line?.endsWith('…')));
+		expect(cut).toBeDefined();
+		expect(cut?.[cut.length - 1]).toMatch(/%$/);
+	});
+
 	test('leaves a tile too small for any label bare', async () => {
 		const { container } = await render(TreemapPlot, { ...props });
 		const svg = await waitForSvg(container);
