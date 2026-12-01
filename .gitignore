@@ -34,3 +34,6 @@ coverage
 
 # Visual regression screenshots, taken on this machine only (pnpm test:visual)
 .visual
+
+# Vitest browser mode writes a screenshot of each failed test here
+__screenshots__/
