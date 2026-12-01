@@ -135,7 +135,8 @@ export type {
 	BarSegmentStyle,
 	CellSegmentStyle,
 	GeoSegmentStyle,
-	ScatterSegmentStyle
+	ScatterSegmentStyle,
+	SankeySegmentStyle
 } from './types/plots/segments/common';
 export type { Range, Area, Segment } from './types/plots/segments/config';
 export type { SymbolType } from './types/plots/constants';

@@ -31,6 +31,31 @@ describe('SankeyPlot', () => {
 		expect(countBarRects(svg)).toBeGreaterThanOrEqual(8);
 	});
 
+	test('a segment that names a facet restyles the links of that panel alone', async () => {
+		const { container } = await render(SankeyPlot, {
+			props: {
+				width: 900,
+				height: 400,
+				data: PENGUIN_COUNTS_BY_SEX,
+				columns: ['species', 'island'],
+				value: 'count',
+				facet: { by: 'sex' },
+				segments: {
+					default: [{ facet: 'Female', styles: { links: { fill: '#ff0000' } } }],
+					'Adelie.Dream': [{ facet: 'Male', styles: { links: { fill: '#00ff00' } } }]
+				}
+			}
+		});
+		await waitForSvg(container);
+		const filled = (fill: string) =>
+			Array.from(container.querySelectorAll('g.ribbon path')).filter(
+				(path) => path.getAttribute('fill') === fill
+			).length;
+		// Every one of the female panel's 5 links, and the male panel's Adelie-Dream one.
+		await expect.poll(() => filled('#ff0000')).toBe(5);
+		expect(filled('#00ff00')).toBe(1);
+	});
+
 	test('lists every node label on the legend, and labels each node', async () => {
 		const { container } = await render(SankeyPlot, {
 			props: { width: 700, height: 400, ...BY_ISLAND }

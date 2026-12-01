@@ -4,6 +4,7 @@ import { getConfiguration } from '$lib/configuration/config.svelte';
 import { MarkerKinds } from '$lib/markers/MarkerKinds';
 import { LegendChannels } from '$lib/layout/legend/LegendChannels';
 import { LegendText } from '$lib/layout/legend/LegendText';
+import { Gradient } from '$lib/markers/utils/Gradient';
 import type {
 	ContinuousLegendSection,
 	DiscreteLegendSection,
@@ -471,7 +472,9 @@ export class LegendState {
 			...(mark === 'dot' && !dots.filled ? { filled: false } : {})
 		}));
 		const segments = Object.entries(plot.segments ?? {}).flatMap(([name, list]) =>
-			(list ?? []).flatMap((segment) => LegendState.#markEntry(segment, mark, color(name)))
+			(list ?? []).flatMap((segment) =>
+				LegendState.#markEntry(segment, mark, color(name), plot.segmentColor)
+			)
 		);
 		const markers = (plot.markers ?? []).flatMap((marker) =>
 			LegendState.#markEntry(
@@ -487,13 +490,16 @@ export class LegendState {
 	static #markEntry(
 		source: LegendSource,
 		mark: LegendMark | undefined,
-		fallbackColor: string | undefined
+		fallbackColor: string | undefined,
+		segmentColor?: LegendPlot['segmentColor']
 	): LegendEntry[] {
 		const legend = source.legend;
 		if (!legend) return [];
 		const own = typeof legend === 'string' ? { label: legend } : legend;
 		const styles = source.styles ?? {};
 		const drawn = [
+			// What the plot kind reads as a segment's color, where it says; else a guess at where the style keeps one.
+			Gradient.swatch(segmentColor?.(source.styles as never)),
 			styles.fill,
 			styles.stroke,
 			styles.dotFill,

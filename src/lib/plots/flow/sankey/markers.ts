@@ -9,11 +9,14 @@ import type {
 	TextMarkerConfig
 } from '$lib/types/markers/common';
 import type { SankeyStylesConfig } from '$lib/types/layout/styles/sankey';
+import type { SankeySegmentStyle } from '$lib/types/plots/segments/common';
 import type { SankeyRowContext } from '$lib/types/plots/flow/sankey/props';
 import type { SankeyPlotState, SankeyPlotEnv } from '$lib/types/plots/flow/sankey/state';
 import type { FlowEnd } from '$lib/types/plots/families/graph';
 import type { Paint } from '$lib/types/plots/styling';
 import { Gradient } from '$lib/markers/utils/Gradient';
+import { isInOrderedRange, resolveSegmentsForShape } from '$lib/plots/utils/segments';
+import { Grouping } from '$lib/utils/grouping';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type State = SankeyPlotState<any>;
@@ -41,11 +44,39 @@ export const titleRoomOf = (state: State, env: SankeyPlotEnv) =>
 		: env.cfg.sankey.fontSize * TITLE_LINE_HEIGHT + env.cfg.sankey.labelGap;
 
 /**
+ * What the plot's `segments` set on its nodes and links, the shapes it segments: a node reads the key of its
+ * label; a link, its series' and its path's (`'source.target'`). An area is read on the axis the columns are laid
+ * on, x, as a range of columns: it covers a node in them, and a link with both ends in them.
+ */
+function segmentStylesOf(state: State) {
+	const columns = ((state.processedData?.options.columns ?? []) as unknown[]).map(String);
+	const styleOf = <TPart extends keyof SankeySegmentStyle>(
+		part: TPart,
+		keys: string[],
+		ends: unknown[]
+	): NonNullable<SankeySegmentStyle[TPart]> =>
+		Object.assign(
+			{},
+			...resolveSegmentsForShape(state.segments ?? {}, keys, (area) =>
+				ends.every((end) => isInOrderedRange(columns, area.x, String(end)))
+			).map((segment) => segment.styles?.[part])
+		);
+	return {
+		node: (row: ProcessedRow) => styleOf('nodes', [context(row).name], [row[FLOW_ROW.x]]),
+		link: (row: ProcessedRow, series: string) => {
+			const { source, target } = context(row);
+			const path = `${source}${Grouping.SEPARATOR}${target}`;
+			return styleOf('links', [series, path], [row[FLOW_ROW.x1], row[FLOW_ROW.x2]]);
+		}
+	};
+}
+
+/**
  * The plot's own marks: links under nodes, each node with its label, and the columns' names. While the nodes are
  * the series each node takes its series' color, and each link the color of the node at `styles.links.fill`'s end,
  * or a gradient from its source's to its target's; while the links are, each link takes its own and the nodes a
- * neutral fill. A series the legend dims dims its
- * nodes and links.
+ * neutral fill. `segments` restyle them over `styles`, and a series the legend dims dims its nodes and links over
+ * both.
  */
 export function buildMarks(state: State, env: SankeyPlotEnv): AxisBasedMarkersConfig[] {
 	const rows = state.processedData?.data ?? [];
@@ -59,34 +90,53 @@ export function buildMarks(state: State, env: SankeyPlotEnv): AxisBasedMarkersCo
 	const dimmed = (series: unknown) => env.interaction?.fillFor(String(series));
 
 	const { fill: linkFill = 'source', curvature, ...linkStyle } = styles.links ?? {};
+	const segments = segmentStylesOf(state);
 	/** What a link's fill names: an end whose node colors it, or a color of its own. */
-	const fillOf = (row: ProcessedRow) =>
-		typeof linkFill === 'function' ? linkFill(context(row)) : linkFill;
-	/** The end whose node colors a link: its source's for a gradient, which starts in it. */
-	const endOf = (row: ProcessedRow): FlowEnd | undefined => {
-		const fill = fillOf(row);
+	const resolve = (fill: typeof linkFill, row: ProcessedRow) =>
+		typeof fill === 'function' ? fill(context(row)) : fill;
+	/** The end whose node colors a fill: its source's for a gradient, which starts in it. */
+	const endOf = (fill: unknown): FlowEnd | undefined => {
 		if (fill === 'gradient' || Gradient.is(fill)) return 'source';
 		return fill === 'source' || fill === 'target' ? (fill as FlowEnd) : undefined;
 	};
 	/** The series of a link's node at `end` while the nodes are the series, else the link's own. */
 	const seriesAt = (row: ProcessedRow, end: FlowEnd | undefined) =>
 		graph.end && end ? graph.labelOf(row[FLOW_ROW[end]]) : row[SERIES_KEY];
-	/** The series a link is drawn in: the label of its node at its end while the nodes are the series, else its own. */
-	const linkSeries = (row: ProcessedRow) => seriesAt(row, endOf(row));
+	/**
+	 * The series a link is drawn in: the label of its node at the end `styles.links.fill` names while the nodes are
+	 * the series, else its own. A segment's fill repaints a link without moving it to another series.
+	 */
+	const linkSeries = (row: ProcessedRow) => seriesAt(row, endOf(resolve(linkFill, row)));
+	/** What the segments say of each link, read once. */
+	const linkStyles = new Map(
+		links.map((row) => [row, segments.link(row, String(linkSeries(row)))])
+	);
 	/**
 	 * What a link is painted with: its node's color at its end, a gradient between its two nodes' colors (its own
 	 * color while the links are the series), a gradient of the author's with its series' color where a stop has
 	 * none, or a color of its own.
 	 */
 	const paintOf = (row: ProcessedRow): Paint | undefined => {
-		const fill = fillOf(row);
+		const fill = resolve(linkStyles.get(row)?.fill ?? linkFill, row);
+		const end = endOf(fill);
+		const series = seriesAt(row, end);
 		if (fill === 'gradient')
 			return graph.end
 				? { gradient: [colorOf(seriesAt(row, 'source')), colorOf(seriesAt(row, 'target'))] }
-				: colorOf(linkSeries(row));
-		if (Gradient.is(fill)) return Gradient.tint(fill, colorOf(linkSeries(row)));
-		return endOf(row) ? colorOf(linkSeries(row)) : (fill as string | undefined);
+				: colorOf(series);
+		if (Gradient.is(fill)) return Gradient.tint(fill, colorOf(series));
+		return end ? colorOf(series) : (fill as string | undefined);
 	};
+	/** The rest of what the segments set on a link, each field falling back to `styles.links`, then the ribbon's own. */
+	const overrides = Object.fromEntries(
+		[...new Set([...linkStyles.values()].flatMap((style) => Object.keys(style ?? {})))]
+			.filter((key) => key !== 'fill' && key !== 'fillOpacity')
+			.map((key) => {
+				const field = key as keyof typeof linkStyle;
+				const fallback = linkStyle[field] ?? (env.cfg.ribbon as Record<string, unknown>)[key];
+				return [key, (row: ProcessedRow) => linkStyles.get(row)?.[field] ?? fallback];
+			})
+	);
 	const ribbon: RibbonMarkerConfig = {
 		type: 'ribbon',
 		data: links,
@@ -100,26 +150,37 @@ export function buildMarks(state: State, env: SankeyPlotEnv): AxisBasedMarkersCo
 		...(state.opacity !== undefined ? { opacity: state.opacity as never } : {}),
 		styles: {
 			...linkStyle,
+			...overrides,
 			fill: (row: ProcessedRow) => dimmed(linkSeries(row))?.fill ?? paintOf(row)!,
 			fillOpacity: (row: ProcessedRow) =>
-				dimmed(linkSeries(row))?.fillOpacity ?? linkStyle.fillOpacity ?? look.links.fillOpacity
+				dimmed(linkSeries(row))?.fillOpacity ??
+				linkStyles.get(row)?.fillOpacity ??
+				linkStyle.fillOpacity ??
+				look.links.fillOpacity
 		},
 		legend: false,
 		hover: 'style'
 	};
 
-	/** The nodes split by series while they are the series, so each bar takes one color. */
-	const groups = new Map<unknown, ProcessedRow[]>();
+	/** The nodes split by series while they are the series, and by what the segments set on them: a bar each. */
+	const groups = new Map<
+		string,
+		{ series: unknown; own: ReturnType<typeof segments.node>; data: ProcessedRow[] }
+	>();
 	for (const row of nodes) {
-		const key = graph.end ? row[SERIES_KEY] : undefined;
-		const group = groups.get(key) ?? groups.set(key, []).get(key)!;
-		group.push(row);
+		const series = graph.end ? row[SERIES_KEY] : undefined;
+		const own = segments.node(row);
+		const id = JSON.stringify([series ?? null, own]);
+		const group = groups.get(id) ?? groups.set(id, { series, own, data: [] }).get(id)!;
+		group.data.push(row);
 	}
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	const { width, padding, ...nodeStyle } = styles.nodes ?? {};
 	const label = labelOf(state, env);
-	const bars = [...groups].map(([series, data]): BarMarkerConfig => {
+	const bars = [...groups.values()].map(({ series, own, data }): BarMarkerConfig => {
 		const dim = graph.end ? dimmed(series) : undefined;
+		const style = { ...nodeStyle, ...own };
+		const color = graph.end ? colorOf(series) : look.nodes.fill;
 		return {
 			type: 'bar',
 			role: 'segment',
@@ -128,9 +189,9 @@ export function buildMarks(state: State, env: SankeyPlotEnv): AxisBasedMarkersCo
 			y1: FLOW_ROW.y1 as never,
 			y2: FLOW_ROW.y2 as never,
 			styles: {
-				...nodeStyle,
-				fill: dim?.fill ?? nodeStyle.fill ?? (graph.end ? colorOf(series) : look.nodes.fill),
-				fillOpacity: dim?.fillOpacity ?? nodeStyle.fillOpacity ?? 1
+				...style,
+				fill: dim?.fill ?? (Gradient.over(style.fill, color) as string),
+				fillOpacity: dim?.fillOpacity ?? style.fillOpacity ?? 1
 			},
 			...(label ? { label } : {})
 		};
@@ -148,7 +209,9 @@ function labelOf(state: State, env: SankeyPlotEnv): BarMarkerConfig['label'] {
 	if (!labels) return undefined;
 	const between = labels.layout === 'box' ? '\n' : ' ';
 	const graph = state.graph;
-	return labels.label(env, (row) => `${context(row).name}${between}${labels.text(row)}`, {
+	const text = (row: ProcessedRow) =>
+		labels.textWith(row, (value) => `${context(row).name}${between}${value}`);
+	return labels.label(env, text, {
 		fontSize: env.cfg.sankey.fontSize,
 		...(graph?.end
 			? { seriesColor: (row: ProcessedRow) => state.colorForSeries!(String(row[SERIES_KEY])) }

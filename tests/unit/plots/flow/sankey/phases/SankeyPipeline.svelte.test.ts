@@ -440,3 +440,148 @@ describe('SankeyPlot - its hover', () => {
 		expect(ran.hover.tooltip!.format(link)).toBe('CABA - GBA: 10');
 	});
 });
+
+describe('SankeyPlot - the text of the node labels', () => {
+	const textsOf = (ran: Ran) =>
+		barsOf(ran).flatMap((bar) =>
+			bar.data.map((row) => (bar.label as { text: (r: Row) => string }).text(row))
+		);
+
+	test("replace reaches the node's name and its value, once", () => {
+		const ran = run(GRAPH, { styles: { values: { replace: { CABA: 'City of CABA' } } } });
+		expect(textsOf(ran)).toContain('City of CABA 60');
+	});
+
+	test('maxWidth cuts the whole label, each line of a boxed one on its own', () => {
+		const beside = run(GRAPH, { styles: { values: { maxWidth: 40 } } });
+		expect(textsOf(beside).every((text) => !text.includes('Interior'))).toBe(true);
+		expect(textsOf(beside).some((text) => text.endsWith('…'))).toBe(true);
+		const boxed = run(GRAPH, { styles: { values: { layout: 'box', maxWidth: 30 } } });
+		expect(textsOf(boxed).every((text) => text.split('\n').length === 2)).toBe(true);
+	});
+});
+
+describe('SankeyPlot - segments', () => {
+	/** A style of the ribbon of the link from `source` to `target`, as it is drawn. */
+	const linkStyle = (ran: Ran, key: string, source: string, target: string) => {
+		const link = linksOf(ran).find(
+			(row) => contextOf(row).source === source && contextOf(row).target === target
+		)!;
+		const style = ribbonOf(ran).styles![key];
+		return typeof style === 'function' ? (style as (row: ProcessedRow) => unknown)(link) : style;
+	};
+	/** A style of the bar of the node `name` in `column`. */
+	const nodeStyle = (ran: Ran, key: string, column: string, name: string) =>
+		barsOf(ran).find((bar) =>
+			bar.data.some((row) => contextOf(row).name === name && contextOf(row).column === column)
+		)!.styles![key];
+
+	test("a series' segment restyles its node and the links drawn in it, over default", () => {
+		const ran = run(GRAPH, {
+			segments: {
+				default: [{ styles: { nodes: { fillOpacity: 0.3 }, links: { fillOpacity: 0.1 } } }],
+				CABA: [{ styles: { links: { fillOpacity: 0.9 } } }]
+			}
+		});
+		expect(linkStyle(ran, 'fillOpacity', 'CABA', 'GBA')).toBe(0.9);
+		expect(linkStyle(ran, 'fillOpacity', 'GBA', 'CABA')).toBe(0.1);
+		expect(nodeStyle(ran, 'fillOpacity', 'home', 'CABA')).toBe(0.3);
+	});
+
+	test("a 'source.target' key restyles that link alone, over its series", () => {
+		const ran = run(GRAPH, {
+			segments: {
+				CABA: [{ styles: { links: { fillOpacity: 0.9 } } }],
+				'CABA.GBA': [{ styles: { links: { fill: '#ef4444', strokeWidth: 2 } } }]
+			}
+		});
+		expect(linkStyle(ran, 'fill', 'CABA', 'GBA')).toBe('#ef4444');
+		expect(linkStyle(ran, 'strokeWidth', 'CABA', 'GBA')).toBe(2);
+		expect(linkStyle(ran, 'fillOpacity', 'CABA', 'GBA')).toBe(0.9);
+		expect(linkStyle(ran, 'fill', 'CABA', 'CABA')).toBe(ran.colorForSeries('CABA'));
+		expect(linkStyle(ran, 'strokeWidth', 'CABA', 'CABA')).not.toBe(2);
+	});
+
+	test("nodes.fill paints the bar alone: the links keep their series' color", () => {
+		const ran = run(GRAPH, { segments: { CABA: [{ styles: { nodes: { fill: 'black' } } }] } });
+		expect(nodeStyle(ran, 'fill', 'home', 'CABA')).toBe('black');
+		expect(linkStyle(ran, 'fill', 'CABA', 'GBA')).toBe(ran.colorForSeries('CABA'));
+	});
+
+	test("a segment's links.fill takes an end, which colors the link by it", () => {
+		const ran = run(GRAPH, {
+			segments: { 'CABA.GBA': [{ styles: { links: { fill: 'target' } } }] }
+		});
+		expect(linkStyle(ran, 'fill', 'CABA', 'GBA')).toBe(ran.colorForSeries('GBA'));
+	});
+
+	test('areas reach the nodes of their columns, and the links with both ends in them', () => {
+		const table = {
+			data: [{ a: 'x', b: 'y', c: 'z', n: 1 }],
+			columns: ['c', 'a', 'b'],
+			value: 'n'
+		};
+		const ran = run(table, {
+			segments: {
+				default: [
+					{ styles: { nodes: { fillOpacity: 0.2 }, links: { fillOpacity: 0.1 } } },
+					{
+						areas: [{ x: { from: 'a', to: 'b' } }],
+						styles: { nodes: { fillOpacity: 1 }, links: { fillOpacity: 0.8 } }
+					}
+				]
+			}
+		});
+		expect(nodeStyle(ran, 'fillOpacity', 'c', 'z')).toBe(0.2);
+		expect(nodeStyle(ran, 'fillOpacity', 'a', 'x')).toBe(1);
+		expect(linkStyle(ran, 'fillOpacity', 'z', 'x')).toBe(0.1);
+		expect(linkStyle(ran, 'fillOpacity', 'x', 'y')).toBe(0.8);
+	});
+
+	test('with the links as series, a key names a series of links or a node', () => {
+		const ran = run(
+			{ data: TRIPS.map((trip) => ({ ...trip, mode: trip.home === trip.work ? 'walk' : 'bus' })) },
+			{
+				columns: ['home', 'work'],
+				value: 'people',
+				color: 'mode',
+				segments: {
+					bus: [{ styles: { links: { fillOpacity: 0.9 } } }],
+					GBA: [{ styles: { nodes: { fill: 'black' } } }]
+				}
+			}
+		);
+		expect(linkStyle(ran, 'fillOpacity', 'CABA', 'GBA')).toBe(0.9);
+		expect(linkStyle(ran, 'fillOpacity', 'CABA', 'CABA')).not.toBe(0.9);
+		expect(nodeStyle(ran, 'fill', 'home', 'GBA')).toBe('black');
+		expect(nodeStyle(ran, 'fill', 'work', 'GBA')).toBe('black');
+		expect(nodeStyle(ran, 'fill', 'home', 'CABA')).not.toBe('black');
+	});
+
+	test("a segment that names itself is on the legend in its nodes' or its links' color", () => {
+		const entriesOf = (segments: object) =>
+			LegendState.entriesOf(run(GRAPH, { segments }) as never).filter(
+				(entry) => entry.type === 'mark'
+			);
+		expect(
+			entriesOf({ CABA: [{ legend: 'Nodes', styles: { nodes: { fill: 'black' } } }] })
+		).toMatchObject([{ name: 'Nodes', color: 'black' }]);
+		expect(
+			entriesOf({ CABA: [{ legend: 'Links', styles: { links: { fill: '#ef4444' } } }] })
+		).toMatchObject([{ name: 'Links', color: '#ef4444' }]);
+		// An end or a gradient is the nodes' colors, not a color of its own: the series' is drawn.
+		expect(
+			entriesOf({ CABA: [{ legend: 'Ends', styles: { links: { fill: 'target' } } }] })
+		).toMatchObject([{ name: 'Ends', color: run(GRAPH).colorForSeries('CABA') }]);
+	});
+
+	test('what the legend dims goes over the segments', () => {
+		const legend = new LegendState();
+		legend.turnOff('CABA', { mode: 'dim' });
+		const ran = run(GRAPH, {
+			legend,
+			segments: { CABA: [{ styles: { links: { fillOpacity: 0.9 } } }] }
+		});
+		expect(linkStyle(ran, 'fillOpacity', 'CABA', 'GBA')).not.toBe(0.9);
+	});
+});

@@ -5,7 +5,13 @@ import { FacetPanels } from '$lib/phases/facet/FacetPanels';
 import type { AxisValue } from '$lib/types/layout/mapping';
 import type { Series } from '$lib/types/plots/data/common';
 import type { LineSegmentStyle } from '$lib/types/plots/segments/common';
-import type { Area, Segment, VisualGroup, VisualSegment } from '$lib/types/plots/segments/config';
+import type {
+	Area,
+	Range,
+	Segment,
+	VisualGroup,
+	VisualSegment
+} from '$lib/types/plots/segments/config';
 import type { SegmentsConfig } from '$lib/types/plots/props';
 import type { ScopedMarkerGroup } from '$lib/types/layout/geometry';
 
@@ -34,6 +40,36 @@ export function resolveSegmentsForSeries<TStyle>(
 		...panelDefaults,
 		...(segments[DEFAULT_KEY] ?? [])
 	];
+}
+
+/**
+ * The segments that style one shape, for a plot that styles shape by shape instead of cutting its series into runs.
+ * The plot names the shape's `keys`, from the least specific (`'default'` goes before them all), and whether an
+ * area `covers` it. Each key gives its first segment without `areas` and its first covering one. They come in the
+ * order their styles merge: every one with `areas` after every one without.
+ */
+export function resolveSegmentsForShape<TStyle>(
+	segments: SegmentsConfig<TStyle>,
+	keys: string[],
+	covers: (area: Area) => boolean
+): Segment<TStyle>[] {
+	const lists = [DEFAULT_KEY, ...keys].map((key) => segments[key] ?? []);
+	return [
+		...lists.map((list) => list.find((segment) => !segment.areas?.length)),
+		...lists.map((list) => list.find((segment) => segment.areas?.some(covers)))
+	].filter((segment) => segment !== undefined);
+}
+
+/** Whether `value` falls in `range` by its place in `order`, for categories; a bound `order` lacks holds none. */
+export function isInOrderedRange(
+	order: readonly string[],
+	range: Range | undefined,
+	value: string
+): boolean {
+	const at = order.indexOf(value);
+	const from = range?.from === undefined ? 0 : order.indexOf(String(range.from));
+	const to = range?.to === undefined ? order.length - 1 : order.indexOf(String(range.to));
+	return at >= 0 && from >= 0 && to >= 0 && at >= from && at <= to;
 }
 
 /** Returns true when `xVal` falls inside any of a segment's x ranges. */

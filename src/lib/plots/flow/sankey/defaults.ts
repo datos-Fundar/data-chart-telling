@@ -216,7 +216,15 @@ export function buildSankeyDefaults<TLink extends Record<string, unknown>>(): Ax
 		data: {
 			prepare: prepare as never,
 			discreteAxes: 0,
-			segments: { color: (style) => style?.fill, connect: false, base: { flat: 'area' } },
+			segments: {
+				// A link's `fill` can name an end or a gradient of the nodes' colors instead of a color of its own.
+				color: (style) =>
+					style?.nodes?.fill ??
+					[style?.links?.fill].find(
+						(fill) => fill !== 'source' && fill !== 'target' && fill !== 'gradient'
+					),
+				connect: false
+			},
 			// While the nodes are the series, every label is one, in the nodes' order. A label no link is drawn in
 			// holds its node rows instead, so the legend lists it; the arrangement takes them for no link.
 			orderSeries: (series, state) => {

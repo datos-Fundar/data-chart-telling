@@ -142,15 +142,27 @@ type Range = { from?: AxisValue; to?: AxisValue }; // inclusive on both ends
 
 The style shape depends on the plot:
 
-| Plot                        | Style type                         | Fields                                         |
-| --------------------------- | ---------------------------------- | ---------------------------------------------- |
-| `LinePlot`                  | `LineSegmentStyle`                 | `stroke` (line style), `dot` (dot style)       |
-| `AreaPlot`, `HistogramPlot` | `AreaStyle`                        | `fill`, `fillOpacity`, `stroke`, ...           |
-| `BarPlot`, `PyramidPlot`    | `BarSegmentStyle` (`AreaStyle`)    | `fill`, `fillOpacity`, `stroke`, ...           |
-| `HeatmapPlot`               | `CellSegmentStyle` (`AreaStyle`)   | `fill`, `fillOpacity`, `stroke`, `strokeWidth` |
-| `TreemapPlot`               | `BarSegmentStyle` (`AreaStyle`)    | `fill`, `fillOpacity`, `stroke`, ...           |
-| `ScatterPlot`               | `ScatterSegmentStyle` (`DotStyle`) | dot fill, stroke, radius, symbol               |
-| `GeoPlot`                   | `GeoSegmentStyle`                  | `fill`, `fillOpacity`, `stroke`, `strokeWidth` |
+| Plot                        | Style type                         | Fields                                                  |
+| --------------------------- | ---------------------------------- | ------------------------------------------------------- |
+| `LinePlot`                  | `LineSegmentStyle`                 | `stroke` (line style), `dot` (dot style)                |
+| `AreaPlot`, `HistogramPlot` | `AreaStyle`                        | `fill`, `fillOpacity`, `stroke`, ...                    |
+| `BarPlot`, `PyramidPlot`    | `BarSegmentStyle` (`AreaStyle`)    | `fill`, `fillOpacity`, `stroke`, ...                    |
+| `HeatmapPlot`               | `CellSegmentStyle` (`AreaStyle`)   | `fill`, `fillOpacity`, `stroke`, `strokeWidth`          |
+| `TreemapPlot`               | `BarSegmentStyle` (`AreaStyle`)    | `fill`, `fillOpacity`, `stroke`, ...                    |
+| `ScatterPlot`               | `ScatterSegmentStyle` (`DotStyle`) | dot fill, stroke, radius, symbol                        |
+| `SankeyPlot`                | `SankeySegmentStyle`               | `nodes` (area style), `links` (area style, with `fill`) |
+| `GeoPlot`                   | `GeoSegmentStyle`                  | `fill`, `fillOpacity`, `stroke`, `strokeWidth`          |
+
+A `SankeyPlot`'s segments are read for each node and link:
+
+- Keys:
+  - `'default'`
+  - A series name
+  - A node's label
+  - A link's path: `'source.target'`
+- Their styles merge field by field, in that order, and a segment with `areas` goes over one without.
+- `areas` take a range of columns on `x`, in their order: the nodes in them, and the links with both ends in them.
+- `nodes.fill` paints the bar alone: the links keep their series' color unless `links.fill` sets another.
 
 ### Examples
 

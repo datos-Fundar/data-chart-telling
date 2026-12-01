@@ -21,7 +21,7 @@ type SankeyNodeStyle = AreaStyle & {
  * The links of a sankey: an area's style, with a `fill` of their own and how they bend.
  * `fillOpacity` and `curvature` fall back to `sankey.links` in the configuration.
  */
-type SankeyLinkStyle = Omit<AreaStyle, 'fill'> & {
+export type SankeyLinkStyle = Omit<AreaStyle, 'fill'> & {
 	/**
 	 * A link's fill: the color of the node at one of its ends (`'source'`, the default, or `'target'`) while the
 	 * nodes are the series, or a color of its own; or a function of what the plot knows of the link that says which, so

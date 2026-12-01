@@ -90,6 +90,8 @@ export type AxisPlotState<
 	segmentBase?: (series: string) => TStyle | undefined;
 	flat?: TRow[];
 	scopedGroups?: ScopedMarkerGroup<TData>[];
+	/** The paint a segment's style sets, as the kind reads it (see `SegmentsStageOptions.color`), which the legend draws a segment's entry in. */
+	segmentColor?: (style: TStyle | undefined) => unknown;
 	colorForSeries?: (name: string) => string;
 	/** The color of a path of the `grouping` levels, outermost first, while `scales.color.depth` reaches past the outermost (see `ColorTones.hierarchy`). */
 	colorForPath?: (path: readonly string[]) => string;

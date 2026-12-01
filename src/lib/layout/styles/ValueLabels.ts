@@ -28,6 +28,8 @@ type ValuePart = {
 	name: string;
 	placement: Record<string, unknown>;
 	format: (value: number, row?: object, series?: string, part?: string) => string;
+	/** `format` before `replace` and `maxWidth`, for a label that writes more than its value. */
+	raw: ValuePart['format'];
 };
 
 /** Where a part's value sits on the row a part label copies. */
@@ -72,6 +74,8 @@ export class ValueLabels {
 	/** Where the labels are expected to sit: boxes around their points, on the edges those can reach. */
 	readonly reach: EdgeBox[];
 	readonly #cfg: PlotStylesConfig;
+	/** A label's whole text as `replace` and `maxWidth` ask, each of its lines on its own. */
+	readonly #fit: (text: string) => string;
 
 	constructor(
 		values: ValuesStyle | undefined,
@@ -100,24 +104,28 @@ export class ValueLabels {
 			...ValueLabels.contextOf(row, series),
 			...(part ? { part } : {})
 		});
-		// Then cut to `maxWidth`, measured at the labels' own size.
+		// Then swapped by `replace` and cut to `maxWidth`, measured at the labels' own size.
 		const size = typeof values?.fontStyle?.fontSize === 'number' ? values.fontStyle.fontSize : 12;
 		const fit = TextFormat.of(
 			TextFormat.displayOf(values),
 			(text) => Box.ofText(text, size, cfg).width
 		);
+		this.#fit = (text) => text.split('\n').map(fit).join('\n');
 		// The author's format writes from the row's context; a kind's own default, from the value it labels.
 		const writer =
 			(write: ValuesStyle['format']): ValueLabels['format'] =>
 			(v, row, series, part) =>
-				fit(
-					write
-						? write({ ...contextOf(row, series, part), value: v }, number)
-						: options.format
-							? options.format(v, number, contextOf(row, series, part))
-							: number(v)
-				);
-		this.format = writer(values?.format);
+				write
+					? write({ ...contextOf(row, series, part), value: v }, number)
+					: options.format
+						? options.format(v, number, contextOf(row, series, part))
+						: number(v);
+		const fitted =
+			(raw: ValueLabels['format']): ValueLabels['format'] =>
+			(...args) =>
+				this.#fit(raw(...args));
+		const written = writer(values?.format);
+		this.format = fitted(written);
 		this.parts = ValueLabels.#parts(values?.parts, options.parts).map(([name, own_]) => {
 			const { format, ...placement } = own_ as ValuePartOptions;
 			return {
@@ -128,7 +136,8 @@ export class ValueLabels {
 					...own,
 					...placement
 				},
-				format: format ? writer(format) : this.format
+				format: format ? fitted(writer(format)) : this.format,
+				raw: format ? writer(format) : written
 			};
 		});
 		this.placement = this.#part('value')?.placement ?? {
@@ -201,6 +210,16 @@ export class ValueLabels {
 		const value = ValueLabels.valueIn(row, part);
 		const format = this.#part(part)?.format ?? this.format;
 		return value === undefined ? '' : format(value, row, undefined, part);
+	}
+
+	/**
+	 * A label that writes more than the row's value - a node's name beside it: what `around` makes of the value's
+	 * text, with `replace` and `maxWidth` applied to the whole of it.
+	 */
+	textWith(row: object, around: (value: string) => string, part = 'value'): string {
+		const value = ValueLabels.valueIn(row, part);
+		const raw = this.#part(part)?.raw;
+		return this.#fit(around(value === undefined || !raw ? '' : raw(value, row, undefined, part)));
 	}
 
 	/** A plot's value labels: `values` over `options`, the kind's own defaults, their reach read off `state`. */

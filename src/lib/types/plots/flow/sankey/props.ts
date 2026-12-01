@@ -8,7 +8,7 @@ import type {
 } from '$lib/types/plots/families/graph';
 import type { Accessor, AxisChannelName, ChannelAccessors } from '$lib/types/layout/mapping';
 import type { KindRowContext } from '$lib/types/layout/context';
-import type { BarSegmentStyle } from '$lib/types/plots/segments/common';
+import type { SankeySegmentStyle } from '$lib/types/plots/segments/common';
 
 /** One end of a link: a column on x and a value on y, as a marker's `x` and `y` read them. */
 type SankeyLinkEnd = { column: string; y: number };
@@ -110,7 +110,7 @@ export type SankeyPlotProps<
 	SankeyDataProps<TLink, TNode>,
 	TLink,
 	SankeyStylesConfig,
-	BarSegmentStyle,
+	SankeySegmentStyle,
 	SankeyTooltipContext
 >;
 
@@ -118,4 +118,4 @@ export type SankeyPlotProps<
 export type SankeyPlotCoreProps<
 	TRow extends Record<string, unknown>,
 	TNode extends Record<string, unknown> = Record<string, unknown>
-> = GraphPlotCoreProps<SankeyDataProps<TRow, TNode>, TRow, SankeyStylesConfig, BarSegmentStyle>;
+> = GraphPlotCoreProps<SankeyDataProps<TRow, TNode>, TRow, SankeyStylesConfig, SankeySegmentStyle>;

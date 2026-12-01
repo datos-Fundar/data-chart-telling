@@ -191,6 +191,15 @@ describe('LegendState - additions', () => {
 		});
 	});
 
+	test("a segment's entry is drawn in the color its plot kind reads from the style", () => {
+		const entries = LegendState.entriesOf({
+			...plot,
+			segmentColor: (style: { stroke?: { stroke?: string } }) => style?.stroke?.stroke,
+			segments: { B: [{ legend: 'Projection', styles: { stroke: { stroke: 'tomato' } } }] }
+		} as never);
+		expect(entries.at(-1)).toMatchObject({ name: 'Projection', color: 'tomato' });
+	});
+
 	test("a marker that names itself: its own color, else its series'; dashed when it draws dashed", () => {
 		const entries = LegendState.entriesOf({
 			...plot,

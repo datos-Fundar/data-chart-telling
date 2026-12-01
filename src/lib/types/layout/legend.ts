@@ -393,6 +393,8 @@ export type LegendPlot = {
 	colorForSeries?: (name: string) => string;
 	markers?: LegendSource[];
 	segments?: Record<string, LegendSource[] | undefined>;
+	/** The paint a segment's style sets, as the plot kind reads it: what a segment's entry is drawn in. */
+	segmentColor?: (style: never) => unknown;
 	/** The `[min, max]` a plot-level color ramp spans, when the plot has no `color` channel to read it from. */
 	colorDomain?: [number, number];
 	/** The ramps of the segments that set their own color scale, each over its own features' values. */

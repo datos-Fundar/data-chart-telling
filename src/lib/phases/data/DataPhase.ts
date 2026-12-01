@@ -92,6 +92,7 @@ export class DataPhase<TState extends AnyAxisState, TEnv extends AxisPlotEnv> im
 			allSeriesNames: fullSeries.map((s) => s.name),
 			groupedSeries,
 			segmentBase: baseFor,
+			...(segmentColor ? { segmentColor } : {}),
 			flat: resolvedSeries.flatMap((s) => s.data),
 			scopedGroups,
 			colorForSeries,

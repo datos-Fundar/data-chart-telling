@@ -124,3 +124,13 @@ describe('buildData - groupedSeries / scopedGroups', () => {
 		expect(result.scopedGroups![0].segments[0].color).toBe('purple');
 	});
 });
+
+describe('buildData - what the legend draws a segment in', () => {
+	test("a line segment's entry is in its stroke's color, which the line's own style nests", () => {
+		const state = build({
+			segments: { a: [{ legend: 'Projection', styles: { stroke: { stroke: 'tomato' } } }] }
+		});
+		const entries = LegendState.entriesOf(state as never).filter((entry) => entry.type === 'mark');
+		expect(entries).toMatchObject([{ name: 'Projection', color: 'tomato' }]);
+	});
+});
