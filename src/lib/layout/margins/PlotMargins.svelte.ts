@@ -43,6 +43,8 @@ export type PlotMarginsInputs = {
 	tickFontSize: () => number;
 	/** How wide the widest tick label of an axis is, where the plot measured it: a rotated axis takes room for that, not for a guessed width. */
 	tickWidth?: () => Partial<Record<AxisChannelName, number | undefined>>;
+	/** The room an axis' tick labels keep on a side whatever is drawn (a scale's `maxWidth`): its margin never goes below it. */
+	tickFloor?: () => Partial<Record<MarginSide, number>>;
 	/** Receives the margins the labels settled on - the plot's bindable `margins`. */
 	settle?: (margins: MarginConfig) => void;
 };
@@ -80,6 +82,51 @@ export class PlotMargins {
 				return values.length ? [[side, Math.max(...values)]] : [];
 			})
 		);
+	});
+
+	/**
+	 * How far (px) an axis' measured room may differ between two readings and still be the same
+	 * room, measured twice: svelteplot rounds a tick label's box up, so a label that sits a hair
+	 * past a whole pixel reads one pixel taller or shorter depending on where it is drawn.
+	 */
+	static readonly #AUTO_JITTER = 1;
+
+	/** Per side: what the room svelteplot's axes ask of it last read as, and the highest of the readings it flipped between. */
+	readonly #flips: Partial<Record<MarginSide, { last: number; high: number; count: number }>> = {};
+
+	/**
+	 * An `'auto'` side whose measured room keeps flipping by a pixel, held at its higher reading.
+	 * svelteplot lays an axis out by the room it measured, and the label it measured moves with
+	 * that layout: a label on the edge of a whole pixel then flips the room for ever, and with it
+	 * the plot's effects. A side that read as two values within {@link AUTO_JITTER} of each other
+	 * back and forth is pinned, and let go again once it moves further than that.
+	 */
+	readonly #steady = $derived.by((): Partial<Record<MarginSide, number>> => {
+		const out: Partial<Record<MarginSide, number>> = {};
+		for (const side of Margins.SIDES) {
+			const value = this.#auto[side];
+			if (value === undefined) {
+				delete this.#flips[side];
+				continue;
+			}
+			const seen = this.#flips[side];
+			if (!seen) {
+				this.#flips[side] = { last: value, high: value, count: 0 };
+				continue;
+			}
+			if (value !== seen.last) {
+				if (Math.abs(value - seen.last) <= PlotMargins.#AUTO_JITTER) {
+					seen.count += 1;
+					seen.high = Math.max(seen.high, value);
+				} else {
+					seen.count = 0;
+					seen.high = value;
+				}
+				seen.last = value;
+			}
+			if (seen.count >= 2) out[side] = seen.high;
+		}
+		return out;
 	});
 
 	constructor(inputs: PlotMarginsInputs) {
@@ -228,7 +275,7 @@ export class PlotMargins {
 		// A side grows from at least the room svelteplot's axes take on it: their ticks and title.
 		const estimate = this.#inputs
 			.estimate()
-			.map((value, side) => Math.max(value, this.#auto[side] ?? 0));
+			.map((value, side) => Math.max(value, this.#auto[side] ?? 0, this.#steady[side] ?? 0));
 		const out: Partial<Record<MarginSide, number>> = {};
 		for (const side of Margins.SIDES) {
 			const own = author?.[side];
@@ -236,7 +283,9 @@ export class PlotMargins {
 			const held = typeof own === 'number' && settled?.[side] === own ? own : undefined;
 			if (own !== undefined && held === undefined) continue;
 			const grown = growth[side] > 0 ? estimate[side] + growth[side] : undefined;
-			if (held !== undefined || grown !== undefined) out[side] = Math.max(held ?? 0, grown ?? 0);
+			const floor = this.#inputs.tickFloor?.()[side];
+			if (held !== undefined || grown !== undefined || floor !== undefined)
+				out[side] = Math.max(held ?? 0, grown ?? 0, floor ?? 0);
 		}
 		for (const [a, b, extent] of [
 			['left', 'right', width],
@@ -322,6 +371,10 @@ export class PlotMargins {
 		for (const [side, room] of Object.entries(this.#tickRoom) as [MarginSide, number][]) {
 			const own = out[side];
 			if (typeof own === 'number') out[side] = Math.max(0, own + room);
+		}
+		// An `'auto'` side that keeps flipping by a pixel is held, so the plot settles.
+		for (const [side, room] of Object.entries(this.#steady) as [MarginSide, number][]) {
+			if (typeof out[side] !== 'number') out[side] = room;
 		}
 		return out;
 	});

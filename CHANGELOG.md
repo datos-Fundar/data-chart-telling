@@ -2,6 +2,55 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.20.5] - 2026-11-20
+
+### Added
+
+- **`replace` on a scale and on value labels.** The swaps a legend's `labels` takes, now also in the labels of a category axis and in `styles.values`: they go before the cut to `maxWidth`.
+- **`maxWidth` on a discrete legend's `labels`.** A label wider than that many px is cut short with an ellipsis, and the rows are laid out with the cut ones.
+- **`maxWidth` on a scale.** The labels of a category axis (or of one with a `tickFormat`) are cut to that many px, and a `y` axis keeps its margin for the widest of them, so the plot does not change width as other labels show.
+
+## [1.20.4] - 2026-11-20
+
+### Added
+
+- **`width: 'fill'` on a continuous legend.** The bar takes all the width the legend has, and follows it as it resizes, so a plot does not have to measure its container to size it.
+- **`maxWidth` on value labels.** A label wider than that many px is cut short with an ellipsis, and the plot's margin keeps room for no more than it.
+- **A facet's badge can name the panels shown.** `formatIndicator` and the `indicator` snippet get their labels as `values`.
+- **`navLayout: 'above'`, and `'below'` for carousels.** The navigation (paginated) or badge (carousel) gets a row above or under the panels instead of overlaying them.
+- **`facet.indicatorAt`.** Where an overlaid badge sits: a corner or the middle of the top or bottom edge (`'bottom-right'` by default).
+- **`facet.titles`.** `titles: false` leaves each panel of a `by` facet untitled and takes back the row the title reserved above it (24px), in grid, paginated and carousel modes. It defaults to `true`.
+
+### Changed
+
+- **Every block of a figure's chrome has a CSS class named after it.** The plot's area was `.dct-figure-chrome__body` and a `footer` shared `.dct-figure-chrome__caption` with the `caption` text; they are now `.dct-figure-chrome__plot` and `.dct-figure-chrome__footer` (`caption` keeps `.dct-figure-chrome__caption`), so `header`, `legend`, `timeline`, `plot`, `footer`, `caption`, `title`, `subtitle` and `divider` each match their `order` entry. A stylesheet that targets `__body`, or `__caption` for a footer, has to use the new names.
+
+### Fixed
+
+- **A paginated facet's navigation row sizes itself to its buttons.** It reserved a fixed 44px even when the buttons were smaller.
+
+## [1.20.3] - 2026-11-19
+
+### Fixed
+
+- **A facet panel that replaces a removed one draws its plot.** When a panel left and another entered in the same update (a `facet.values` of `[A, B, C]` becoming `[B, C, D]`), the grid lost the new cell: its title showed, but the cell was never placed and stayed empty. A grid now keeps its cells so that removing one never drops one added at the same time.
+
+## [1.20.2] - 2026-11-19
+
+### Fixed
+
+- **A timeline's `scales` applies to the free axes of a wrapped facet.** With `facet.scales: 'free'` or `'free-x'`/`'free-y'` the free axis refit to each step whatever `timeline.scales` said, so its axis moved while scrubbing. It now holds each panel at its own extent over every step, and refits to the step only when the timeline frees that axis too.
+- **Removing a facet panel no longer breaks the grid.** A panel's cell read its entry in the `{@const}` once that panel was gone, so the grid threw `Cannot read properties of undefined (reading 'r')` (or `'label'`) on the next pointer move, and the panels left stopped drawing. The cell now reads it safely, and a grid ignores a cell whose request can't be read.
+
+## [1.20.1] - 2026-11-18
+
+### Fixed
+
+- **A timeline or facet that shares `x` honours `nice: false`.** A shared axis niced its domain whatever `scales.x.nice` said, so the ends of the data were rounded out; `nice: false` now keeps the raw extent, the same on every step and panel.
+- **A shared axis draws its edge ticks.** The edge ticks of a numeric axis whose domain came from the shared scales were left out, since the axis took that domain for one the author pinned. They are now drawn at the ends of the shared domain, not of each slice's rows.
+- **A horizontal legend no longer resizes within the frame that reported a resize.** Its rows are measured on the next frame when the container's width changes, so paging the legend (its nav buttons showing or hiding) no longer makes the browser report a "ResizeObserver loop" error.
+- **A plot whose tick labels sit on the edge of a whole pixel no longer lays itself out for ever.** svelteplot sizes an `'auto'` margin by the rounded-up height (or width) of its tick labels, and a label measures a hair taller or shorter depending on where it is drawn, which the margin itself moves: the margin then flipped by a pixel on every pass and the page froze in an endless effect loop (seen with a `zero: true` y axis on small faceted panels). An `'auto'` side whose measured room flips back and forth within a pixel is now held at its higher reading, and let go once it moves further than that; a side the author set is never touched.
+
 ## [1.20.0] - 2026-11-11
 
 ### Added

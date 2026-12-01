@@ -6,6 +6,7 @@ import { seriesIdOf } from '$lib/utils/grouping';
 import { isGapValue } from '$lib/plots/utils/gaps';
 import { PlotAxes } from '$lib/phases/data/PlotAxes';
 import { NumberFormat } from '$lib/utils/NumberFormat';
+import { TextFormat } from '$lib/utils/TextFormat';
 import { RowContext } from '$lib/phases/context/RowContext';
 import type { PlotRowContext } from '$lib/types/layout/context';
 import type { PlotStylesConfig } from '$lib/types/configuration/styling';
@@ -99,15 +100,23 @@ export class ValueLabels {
 			...ValueLabels.contextOf(row, series),
 			...(part ? { part } : {})
 		});
+		// Then cut to `maxWidth`, measured at the labels' own size.
+		const size = typeof values?.fontStyle?.fontSize === 'number' ? values.fontStyle.fontSize : 12;
+		const fit = TextFormat.of(
+			TextFormat.displayOf(values),
+			(text) => Box.ofText(text, size, cfg).width
+		);
 		// The author's format writes from the row's context; a kind's own default, from the value it labels.
 		const writer =
 			(write: ValuesStyle['format']): ValueLabels['format'] =>
 			(v, row, series, part) =>
-				write
-					? write({ ...contextOf(row, series, part), value: v }, number)
-					: options.format
-						? options.format(v, number, contextOf(row, series, part))
-						: number(v);
+				fit(
+					write
+						? write({ ...contextOf(row, series, part), value: v }, number)
+						: options.format
+							? options.format(v, number, contextOf(row, series, part))
+							: number(v)
+				);
 		this.format = writer(values?.format);
 		this.parts = ValueLabels.#parts(values?.parts, options.parts).map(([name, own_]) => {
 			const { format, ...placement } = own_ as ValuePartOptions;

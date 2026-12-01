@@ -32,20 +32,22 @@ The data phases (grouping, transforms, statistics, shared scales) run once for a
 
 `{ by }` makes one panel per distinct value of the `by` field.
 
-| Option                   | Meaning                                                                                                                                         |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `by`                     | Field (or function) to split by                                                                                                                 |
-| `values`                 | The facet values to show, in order. Default: every value, in data order                                                                         |
-| `columns`                | Panels per row: a number, or `{ desktop, mobile }`                                                                                              |
-| `mode`                   | `'grid'` (all at once, default), `'carousel'` (a few at a time with prev/next) or `'paginated'` (pages). Also `{ desktop, mobile }`             |
-| `visible`                | Carousel: how many panels show at once                                                                                                          |
-| `pageSize`               | Paginated: panels per page                                                                                                                      |
-| `navLayout`              | `'overlay'` or `'below'` the navigation buttons                                                                                                 |
-| `formatIndicator`        | `(current, total) => string` for the position badge                                                                                             |
-| `indicator`, `navButton` | Snippets replacing the badge and the buttons                                                                                                    |
-| `gap`                    | Pixels between panels                                                                                                                           |
-| `scales`                 | `'shared'` (default), `'free'`, `'free-x'`, `'free-y'`                                                                                          |
-| `axes`                   | `'all'` (default) draws every panel's axes; `'outer'` draws only the left column's y and the bottom row's x, with panels resized to equal boxes |
+| Option                   | Meaning                                                                                                                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `by`                     | Field (or function) to split by                                                                                                                                               |
+| `values`                 | The facet values to show, in order. Default: every value, in data order                                                                                                       |
+| `columns`                | Panels per row: a number, or `{ desktop, mobile }`                                                                                                                            |
+| `mode`                   | `'grid'` (all at once, default), `'carousel'` (a few at a time with prev/next) or `'paginated'` (pages). Also `{ desktop, mobile }`                                           |
+| `visible`                | Carousel: how many panels show at once                                                                                                                                        |
+| `pageSize`               | Paginated: panels per page                                                                                                                                                    |
+| `navLayout`              | `'overlay'` over the panels (default), or a row `'below'` or `'above'` them: the navigation buttons (paginated) or the badge (carousel)                                       |
+| `indicatorAt`            | With the default `'overlay'` `navLayout`, where the badge sits: `'top-left'`, `'top-middle'`, `'top-right'`, `'bottom-left'`, `'bottom-middle'` or `'bottom-right'` (default) |
+| `titles`                 | `false` draws no title above each panel, and reserves no room for it. Default `true`                                                                                          |
+| `formatIndicator`        | `(current, total, values) => string` for the position badge; `values` are the labels of the panels shown, to name them in it                                                  |
+| `indicator`, `navButton` | Snippets replacing the badge and the buttons                                                                                                                                  |
+| `gap`                    | Pixels between panels                                                                                                                                                         |
+| `scales`                 | `'shared'` (default), `'free'`, `'free-x'`, `'free-y'`                                                                                                                        |
+| `axes`                   | `'all'` (default) draws every panel's axes; `'outer'` draws only the left column's y and the bottom row's x, with panels resized to equal boxes                               |
 
 <!-- example: examples/FacetsCarousel.svelte -->
 
@@ -157,6 +159,25 @@ A marker or a segment that names a facet is not drawn by a plot that has none. I
 
 Panels line up: each plot reports the margins it settled on, and once all have, every column and row pins its widest ones, so the plot areas align whatever their tick labels need.
 
+## Changing the panels while a plot shows
+
+A grid is meant to be changed: `facet.columns`, `rows`, `values`, `rowValues` and `colValues` are read again whenever they change. Change them from where the user acts (an event handler), or derive them from what the user picked:
+
+```svelte
+<script lang="ts">
+	let cols = $state(3);
+	let rows = $state(2);
+	let chosen = $state(['Laptops', 'Phones', 'Tablets', 'Monitors']);
+
+	// The panels follow the grid: derived, not written by an effect.
+	const values = $derived(chosen.slice(0, rows * cols));
+</script>
+
+<BarPlot {data} x="value" y="region" facet={{ by: 'product', columns: cols, values }} />
+```
+
+Do not write state that a plot reads from inside an `$effect`: on a faceted plot, the browser can stop responding. Compute it with `$derived`, or write it from an event handler.
+
 ## Hover and tooltips
 
 `tooltip={{ sync: true }}` shows the hovered point in every panel, a feature for comparing the same x across panels. See [Tooltip and hover](tooltip-and-hover.md).
@@ -164,6 +185,8 @@ Panels line up: each plot reports the margins it settled on, and once all have, 
 ## Facets with a timeline
 
 `facet` and [`timeline`](timeline.md) combine: each step shows its rows split into panels.
+
+The timeline's `scales` still applies to the axes a wrapped facet leaves free: with `facet.scales: 'free-y'` and the timeline's default `'shared'`, each panel keeps its own y extent across every step, so its axis holds still while scrubbing. `timeline.scales: 'free-y'` lets each panel refit to the step instead. Axes the facet shares stay shared by every panel and step.
 
 ## Maps
 
