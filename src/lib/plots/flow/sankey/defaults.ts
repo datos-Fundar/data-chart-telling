@@ -158,10 +158,9 @@ function buildFit(state: State, env: SankeyPlotEnv): Partial<Record<'x' | 'y', A
 		count > 1 && box.width > width
 			? { paddingInner: (box.width - width * count) / (box.width - width), paddingOuter: 0 }
 			: { paddingInner: 0, paddingOuter: width > 0 ? (box.width / width - 1) / 2 : 0 };
-	// The columns' names sit above the values, in as many units as their px take of the rest of the height.
+	// The columns' names sit above the values, in px the y scale keeps free: whatever the plot's final height is.
 	const top = Number.isFinite(height) && height > 0 ? height : 1;
 	const room = titleRoomOf(state, env);
-	const headroom = room > 0 && box.height > room ? (room * top) / (box.height - room) : 0;
 	const author = state.scales;
 	const own = <T extends object>(given: object | undefined, fit: T): T =>
 		Object.fromEntries(
@@ -173,7 +172,7 @@ function buildFit(state: State, env: SankeyPlotEnv): Partial<Record<'x' | 'y', A
 			fitted: true
 		} as AxisFit,
 		y: {
-			...own(author.y, { domain: [headroom > 0 ? -headroom : 0, top] }),
+			...own(author.y, { domain: [0, top], ...(room > 0 ? { insetTop: room } : {}) }),
 			fitted: true
 		} as AxisFit
 	};

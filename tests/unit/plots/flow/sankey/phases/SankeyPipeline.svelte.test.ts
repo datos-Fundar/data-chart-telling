@@ -204,22 +204,24 @@ describe('SankeyPlot - its size in px', () => {
 
 	test('the nodes of the fullest column are styles.nodes.padding px apart', () => {
 		const ran = run(GRAPH, { styles: { nodes: { padding: 30 } } });
-		// The y scale spans the values and, above them, the room the columns' names take.
+		// The y scale spans the values over the height the columns' names leave.
 		const [from, to] = ran.scales.y.domain as number[];
+		const room = ran.scales.y.insetTop as number;
 		const home = nodesOf(ran)
 			.filter((row) => row[FLOW_ROW.x] === 'home')
 			.sort((a, b) => Number(a[FLOW_ROW.y1]) - Number(b[FLOW_ROW.y1]));
 		const gap = Number(home[1][FLOW_ROW.y1]) - Number(home[0][FLOW_ROW.y2]);
-		expect((gap * box().height) / (to - from)).toBeCloseTo(30);
+		expect((gap * (box().height - room)) / (to - from)).toBeCloseTo(30);
 	});
 
-	test('keeps room above the values for the names of the columns, and none without them', () => {
-		const named = run(GRAPH).scales.y.domain as number[];
-		const unnamed = run({ data: [{ source: 'a', target: 'b', value: 1 }] }).scales.y
-			.domain as number[];
-		const room = DEFAULT_CONFIG.sankey.fontSize * 1.2 + DEFAULT_CONFIG.sankey.labelGap;
-		expect((-named[0] * box().height) / (named[1] - named[0])).toBeCloseTo(room);
-		expect(unnamed[0]).toBe(0);
+	test('keeps px above the values for the names of the columns, and none without them', () => {
+		const named = run(GRAPH).scales.y;
+		const unnamed = run({ data: [{ source: 'a', target: 'b', value: 1 }] }).scales.y;
+		expect(named.insetTop).toBeCloseTo(
+			DEFAULT_CONFIG.sankey.fontSize * 1.2 + DEFAULT_CONFIG.sankey.labelGap
+		);
+		expect((named.domain as number[])[0]).toBe(0);
+		expect(unnamed.insetTop).toBeUndefined();
 	});
 
 	test("the author's scales win over the fitted ones", () => {

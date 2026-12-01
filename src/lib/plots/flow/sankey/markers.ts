@@ -237,16 +237,15 @@ function buildTitles(state: State, env: SankeyPlotEnv): TextMarkerConfig[] {
 					? 'end'
 					: 'middle';
 	const shift = { start: -half, middle: 0, end: half } as const;
-	const room = Number(state.scales.y?.domain?.[0] ?? 0);
 	return [
 		{
 			type: 'text',
 			data: columns.map((column) => ({ column })),
 			x: 'column',
-			y: () => room / 2,
+			y: () => 0,
 			text: 'column',
-			lineAnchor: 'middle',
-			dy: -look.labelGap / 2,
+			lineAnchor: 'bottom',
+			dy: -look.labelGap,
 			dx: (row: { column: string }) => shift[sideOf(row.column)],
 			textAnchor: (row: { column: string }) => sideOf(row.column),
 			styles: { fontSize: look.fontSize, fontWeight: 'bold' }
