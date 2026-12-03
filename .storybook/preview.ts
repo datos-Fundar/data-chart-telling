@@ -214,6 +214,10 @@ const preview: Preview = {
 						],
 						'Flow',
 						[
+							'AlluvialPlot',
+							['*'],
+							'ParallelSetsPlot',
+							['*'],
 							'SankeyPlot',
 							[
 								'Series',

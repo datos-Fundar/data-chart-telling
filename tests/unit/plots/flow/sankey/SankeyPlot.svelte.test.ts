@@ -2,7 +2,7 @@ import { render } from 'vitest-browser-svelte';
 import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import SankeyPlot from '$lib/plots/flow/sankey/Plot.svelte';
-import { PENGUIN_COUNTS_BY_SEX } from '$datasets';
+import { PENGUIN_COUNTS_BY_SEX, INCOME_PATHS } from '$datasets';
 import { countBarRects, waitForSvg } from '../../_helpers/svg';
 import { RowContext } from '$lib/phases/context/RowContext';
 import type { SankeyRowContext } from '$lib/types/plots/flow/sankey/props';
@@ -127,6 +127,58 @@ describe('SankeyPlot', () => {
 		const svg = await waitForSvg(container);
 		await expect.poll(() => ribbons(svg).length).toBe(10);
 		expect(new Set(ribbons(svg).map((path) => path.getAttribute('fill'))).size).toBe(2);
+	});
+
+	test('with one of its columns as its color, every link of the table takes the color of its row', async () => {
+		const { container } = await render(SankeyPlot, {
+			props: { width: 700, height: 400, ...BY_ISLAND, color: 'species' }
+		});
+		const svg = await waitForSvg(container);
+		// 5 species-island links, and the 10 island-sex ones, each kept apart by species.
+		await expect.poll(() => ribbons(svg).length).toBe(15);
+		expect(new Set(ribbons(svg).map((path) => path.getAttribute('fill'))).size).toBe(3);
+	});
+});
+
+describe('SankeyPlot - strands', () => {
+	const columns = ['1990', '2000', '2010', '2020'] as const;
+	const climbed = (path: Record<string, unknown> | undefined) =>
+		path?.['1990'] !== 'High' && path?.['2020'] === 'High';
+	/** The ribbons between each two columns: the paths that join the same groups and look alike are one. */
+	const drawn = (rows: typeof INCOME_PATHS) =>
+		new Set(
+			rows.flatMap((row) =>
+				columns
+					.slice(1)
+					.map((to, i) => [columns[i], row[columns[i]], row[to], climbed(row)].join('|'))
+			)
+		).size;
+
+	test('are drawn as one ribbon per pair of groups and look, which `front` puts over the rest', async () => {
+		const { container } = await render(SankeyPlot, {
+			props: {
+				width: 700,
+				height: 400,
+				data: INCOME_PATHS,
+				columns: [...columns],
+				strands: true,
+				value: 'countries',
+				styles: {
+					links: {
+						fill: (link) => (climbed(link.strand) ? '#ff0000' : '#cccccc'),
+						front: (link) => climbed(link.strand)
+					}
+				}
+			}
+		});
+		const svg = await waitForSvg(container);
+		await expect.poll(() => ribbons(svg).length).toBe(drawn(INCOME_PATHS));
+		const fills = ribbons(svg).map((path) => path.getAttribute('fill'));
+		expect(fills.filter((fill) => fill === '#ff0000')).toHaveLength(
+			drawn(INCOME_PATHS.filter((row) => climbed(row)))
+		);
+		// Every painted one comes after the neutral ones.
+		expect(fills.indexOf('#ff0000')).toBe(fills.lastIndexOf('#cccccc') + 1);
 	});
 });
 

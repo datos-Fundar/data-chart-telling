@@ -111,11 +111,22 @@ export function buildMarks(state: State, env: SankeyPlotEnv): AxisBasedMarkersCo
 	const colorOf = (series: unknown) => state.colorForSeries!(String(series));
 	const dimmed = (series: unknown) => env.interaction?.fillFor(String(series));
 
-	const { fill: linkFill = 'source', curvature, ...linkStyle } = styles.links ?? {};
+	/** What a link's `fill` and `front` read: for links merged into one, the strand of one of them, which look alike. */
+	const paintContext = (row: ProcessedRow) => {
+		const context_ = context(row);
+		const first = (row[FLOW_ROW.merged] as ProcessedRow[] | undefined)?.[0];
+		return first && context_.strand
+			? {
+					...context_,
+					strand: Object.fromEntries((state.columns ?? []).map((key) => [key, first[key]]))
+				}
+			: context_;
+	};
+	const { fill: linkFill = 'source', curvature, front, ...linkStyle } = styles.links ?? {};
 	const segments = segmentStylesOf(state);
 	/** What a link's fill names: an end whose node colors it, or a color of its own. */
 	const resolve = (fill: typeof linkFill, row: ProcessedRow) =>
-		typeof fill === 'function' ? fill(context(row)) : fill;
+		typeof fill === 'function' ? fill(paintContext(row)) : fill;
 	/** The end whose node colors a fill: its source's for a gradient, which starts in it. */
 	const endOf = (fill: unknown): FlowEnd | undefined => {
 		if (fill === 'gradient' || Gradient.is(fill)) return 'source';
@@ -161,7 +172,12 @@ export function buildMarks(state: State, env: SankeyPlotEnv): AxisBasedMarkersCo
 	);
 	const ribbon: RibbonMarkerConfig = {
 		type: 'ribbon',
-		data: links,
+		data: front
+			? [
+					...links.filter((row) => !front(paintContext(row))),
+					...links.filter((row) => front(paintContext(row)))
+				]
+			: links,
 		...(vertical
 			? {
 					orientation: 'vertical' as const,

@@ -18,7 +18,12 @@ type Links = { links: Row[]; from?: unknown; to?: unknown; value?: unknown; node
  * How a graph kind's rows make a graph: links read by `from`, `to` and `value`, with their `nodes`; or, with
  * `columns`, a table whose links stay apart by every field `reads` names (the fields the plot reads off them).
  */
-export type FlowGraphOptions = Omit<Links, 'links'> & { columns?: string[]; reads?: unknown[] };
+export type FlowGraphOptions = Omit<Links, 'links'> & {
+	columns?: string[];
+	reads?: unknown[];
+	/** Keeps the links of each distinct path through the columns apart. */
+	strands?: boolean;
+};
 
 /** What every node row of a {@link FlowGraph} carries, besides its own fields. */
 export const GRAPH_NODE = {
@@ -87,12 +92,12 @@ export class FlowGraph {
 
 	/** A graph kind's rows as a graph: its links, or the table `columns` makes one of (see {@link FlowGraphOptions}). */
 	static of(rows: Row[], options: FlowGraphOptions, color?: FlowColor<never>): FlowGraph {
-		const { columns, reads = [], ...links } = options;
+		const { columns, reads = [], strands, ...links } = options;
 		if (!columns) return new FlowGraph({ ...links, links: rows }, color);
-		const skip = new Set<unknown>([...columns, links.value, 'source', 'target']);
+		const skip = new Set<unknown>([links.value, 'source', 'target']);
 		const by = [
 			...new Set(
-				reads
+				[...reads, ...(strands ? columns : [])]
 					.flat()
 					.filter((field): field is string => typeof field === 'string' && !skip.has(field))
 			)

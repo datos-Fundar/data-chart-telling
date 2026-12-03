@@ -26,6 +26,24 @@ type State = SankeyPlotState<any>;
 /** A part of a whole, from `0` to `100`; `0` of nothing. */
 const shareOf = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
 
+/** The value of each of a table's columns along the strand a link belongs to. */
+const strandOf = (state: State, row: ProcessedRow) =>
+	Object.fromEntries((state.columns ?? []).map((column) => [column, row[column]]));
+
+/** The rows a drawn link stands for: its own, or the links merged into it. */
+const partsOf = (row: ProcessedRow) =>
+	(row[FLOW_ROW.merged] as ProcessedRow[] | undefined) ?? [row];
+
+/** A link's strand: the columns its merged links agree on keep their value. */
+const commonStrandOf = (state: State, row: ProcessedRow) => {
+	const strands = partsOf(row).map((part) => strandOf(state, part));
+	return Object.fromEntries(
+		Object.keys(strands[0])
+			.filter((column) => strands.every((strand) => strand[column] === strands[0][column]))
+			.map((column) => [column, strands[0][column]])
+	);
+};
+
 /**
  * What a sankey knows of a node or a link, as the arrangement left it on its row: a node's share of its column,
  * and its links' own contexts; a link's share of what leaves its source and of what reaches its target.
@@ -60,6 +78,7 @@ function contextOf(state: State): (row: ProcessedRow) => Omit<SankeyRowContext, 
 				column: String(row[FLOW_ROW.x2]),
 				y: (Number(row[FLOW_ROW.y3]) + Number(row[FLOW_ROW.y4])) / 2
 			},
+			...(state.strands ? { strand: commonStrandOf(state, row) } : {}),
 			incoming: [],
 			outgoing: [],
 			x: row[FLOW_ROW.x1],
@@ -129,6 +148,25 @@ function buildTransforms(state: State, env: SankeyPlotEnv): Transform[] {
 				return { ...node, [SERIES_KEY]: label, [SERIES_ID_KEY]: label };
 			})
 		: graph.nodes;
+	/** What a link is known by before it is placed: its ends, its value and its strand. */
+	const early = (link: Record<string, unknown>) =>
+		({
+			kind: 'link',
+			source: graph.labelOf(graph.source(link)),
+			target: graph.labelOf(graph.target(link)),
+			value: Number(graph.value(link)),
+			...(state.strands ? { strand: strandOf(state, link as never) } : {})
+		}) as never as SankeyRowContext;
+	const columns = new Set<string>(state.columns ?? []);
+	const fill = styles.links?.fill;
+	const mergeKey = (link: Record<string, unknown>) =>
+		JSON.stringify([
+			Object.entries(link).filter(
+				([key]) => !columns.has(key) && key !== 'source' && key !== 'target' && key !== state.value
+			),
+			typeof fill === 'function' ? fill(early(link)) : fill,
+			!!styles.links?.front?.(early(link))
+		]);
 	const flow = {
 		type: 'flow',
 		source: graph.source,
@@ -139,6 +177,17 @@ function buildTransforms(state: State, env: SankeyPlotEnv): Transform[] {
 		column: graph.column as never,
 		...(length > room ? { spacing: padding / (length - room) } : {}),
 		...(vertical ? { orientation: 'vertical' as const } : {}),
+		...(state.strands && state.columns
+			? {
+					strand: (link: Record<string, unknown>) =>
+						JSON.stringify(Object.values(strandOf(state, link as never)))
+				}
+			: {}),
+		...(styles.links?.front
+			? { first: (link: Record<string, unknown>) => !!styles.links!.front!(early(link)) }
+			: {}),
+		// With strands, the links of one pair of nodes that look alike and carry the same fields are drawn as one.
+		...(state.strands ? { merge: mergeKey } : {}),
 		...styles.arrangement
 	} as FlowArrangement;
 	return [...kept, flow, ...(state.transforms ?? [])];
@@ -201,6 +250,7 @@ function prepare(state: State): State {
 			value: state.value,
 			nodes: state.nodes,
 			columns: state.columns,
+			strands: state.strands,
 			reads: [state.color, state.opacity, state.grouping, facet?.by, facet?.rows, facet?.cols]
 		},
 		state.color as never
@@ -218,7 +268,8 @@ export function buildSankeyDefaults<TLink extends Record<string, unknown>>(): Ax
 	SankeyPlotEnv
 > {
 	return buildGraphDefaults<SankeyPlotState<TLink>, SankeyPlotEnv>({
-		seed: ({ from, to, nodes, columns }) => ({ from, to, nodes, columns }) as never,
+		seed: ({ from, to, nodes, columns, strands }) =>
+			({ from, to, nodes, columns, strands }) as never,
 		data: {
 			prepare: prepare as never,
 			discreteAxes: 0,
@@ -281,15 +332,24 @@ export function buildSankeyDefaults<TLink extends Record<string, unknown>>(): Ax
 					? { x: value as never, y: column as never }
 					: { x: column as never, y: value as never };
 			},
-			// A hovered node lights up its links.
-			related: () =>
-				((row: ProcessedRow) =>
+			// A hovered node lights up its links, and a hovered link its whole strand.
+			related: (state) => {
+				const links = state.strands
+					? (state.processedData?.data ?? []).filter((row) => !isNode(row))
+					: [];
+				const keys = (row: ProcessedRow) =>
+					partsOf(row).map((part) => JSON.stringify(Object.values(strandOf(state, part))));
+				return ((row: ProcessedRow) =>
 					isNode(row)
 						? [
 								...((row[FLOW_ROW.incoming] as ProcessedRow[] | undefined) ?? []),
 								...((row[FLOW_ROW.outgoing] as ProcessedRow[] | undefined) ?? [])
 							]
-						: []) as never,
+						: (() => {
+								const mine = new Set(keys(row));
+								return links.filter((link) => keys(link).some((key) => mine.has(key)));
+							})()) as never;
+			},
 			// The hovered shapes stand out, the others stay as they are.
 			marker: (_state, env) => ({
 				back: [],

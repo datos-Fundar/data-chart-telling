@@ -32,6 +32,11 @@ export type SankeyLinkStyle = Omit<AreaStyle, 'fill'> & {
 	fill?: StyleValue<FlowEnd | 'gradient' | Gradient | (string & {}), SankeyRowContext>;
 	/** How far in from each end (0-1) a link's edges bend: `0.5` meets at the middle, `0` is a straight band. */
 	curvature?: number;
+	/**
+	 * Picks the links drawn over the rest and placed before the others that join the same two nodes, from a link's
+	 * `source`, `target`, `value` and `strand`: `(link) => link.strand?.survived === 'No'`.
+	 */
+	front?: (link: SankeyRowContext) => boolean;
 };
 
 /**

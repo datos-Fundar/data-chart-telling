@@ -33,6 +33,15 @@ type FlowOptions = {
 	 * many links lead to it along the longest path from a node nothing flows into.
 	 */
 	column?: TransformChannel;
+	/**
+	 * A link's strand: links with the same one, one after another along the columns, are kept in the same order at
+	 * every node they cross.
+	 */
+	strand?: TransformChannel;
+	/** Picks the links that go before the others that join the same two nodes, at both ends. */
+	first?: (link: Record<string, unknown>) => boolean;
+	/** What links that join the same two nodes must share to be drawn as one link, as thick as all of them together. */
+	merge?: (link: Record<string, unknown>) => unknown;
 	/** The columns in order, left to right; the ones it leaves out follow in the order they appear. */
 	columns?: string[];
 	/** The room between two nodes of a column, in the links' own units. Defaults to a twentieth of the tallest column. */

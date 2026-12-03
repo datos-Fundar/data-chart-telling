@@ -26,7 +26,9 @@ export const FLOW_ROW = {
 	y2: Symbol('flow.y2'),
 	/** The edges of a link where it arrives. */
 	y3: Symbol('flow.y3'),
-	y4: Symbol('flow.y4')
+	y4: Symbol('flow.y4'),
+	/** The links a drawn link stands for, when links that join the same two nodes were merged. */
+	merged: Symbol('flow.merged')
 } as const;
 
 type Node = {
@@ -42,7 +44,20 @@ type Node = {
 	y0: number;
 	y1: number;
 };
-type Link = { row: Row; index: number; source: Node; target: Node; value: number };
+type Link = {
+	row: Row;
+	index: number;
+	source: Node;
+	target: Node;
+	value: number;
+	/** The link of the same strand that leaves this one's target, and the one that reaches its source. */
+	next?: Link;
+	prev?: Link;
+	/** Whether the link goes before the others that join the same two nodes. */
+	first?: boolean;
+	/** What the links that join the same two nodes must share to be drawn as one. */
+	key?: string;
+};
 
 const DEFAULT_ITERATIONS = 6;
 /** The gap between nodes, as a share of the tallest column's values, when none is given. */
@@ -141,16 +156,34 @@ export class FlowArrangement {
 		const sourceOf = read(links.source, 'source');
 		const targetOf = read(links.target, 'target');
 		const valueOf = read(links.value, 'value');
+		const strandOf = options.strand === undefined ? undefined : read(options.strand, '');
+		const firstOf = options.first as ((row: Row) => boolean) | undefined;
+		const keyOf = options.merge as ((row: Row) => unknown) | undefined;
 		const edges: Link[] = [];
 		data.forEach((row, index) => {
 			const value = Number(valueOf(row));
 			const [from, to] = [sourceOf(row), targetOf(row)];
 			if (!(Number.isFinite(value) && value > 0) || from == null || to == null) return;
 			const link: Link = { row, index, source: nodeOf(from), target: nodeOf(to), value };
+			if (firstOf?.(row)) link.first = true;
+			if (keyOf) link.key = String(keyOf(row));
 			link.source.outgoing.push(link);
 			link.target.incoming.push(link);
 			edges.push(link);
 		});
+
+		if (strandOf) {
+			const leaving = new Map<string, Link>();
+			for (const link of edges)
+				leaving.set(`${String(link.source.index)}|${String(strandOf(link.row))}`, link);
+			for (const link of edges) {
+				const next = leaving.get(`${String(link.target.index)}|${String(strandOf(link.row))}`);
+				if (next) {
+					link.next = next;
+					next.prev = link;
+				}
+			}
+		}
 
 		const all = [...nodes.values()];
 		for (const node of all) {
@@ -200,23 +233,36 @@ export class FlowArrangement {
 
 	/** The rows of the laid-out graph, and the channels that read them. */
 	static #rows({ nodes, links }: { nodes: Node[]; links: Link[] }, vertical: boolean): Row {
-		const linkRows = new Map<Link, Row>();
+		// Links that join the same two nodes and share a key are one row, as thick as all of them together.
+		const groups = new Map<string, Link[]>();
 		for (const link of links) {
-			const leaving = FlowPlacement.offset(link, 'outgoing');
-			const arriving = FlowPlacement.offset(link, 'incoming');
-			linkRows.set(link, {
+			const id =
+				link.key === undefined
+					? String(link.index)
+					: `${link.source.index}|${link.target.index}|${link.key}`;
+			groups.set(id, [...(groups.get(id) ?? []), link]);
+		}
+		const linkRows = new Map<Link, Row>();
+		for (const group of groups.values()) {
+			const [link] = group;
+			const value = group.reduce((sum, other) => sum + other.value, 0);
+			const leaving = Math.min(...group.map((other) => FlowPlacement.offset(other, 'outgoing')));
+			const arriving = Math.min(...group.map((other) => FlowPlacement.offset(other, 'incoming')));
+			const row: Row = {
 				...link.row,
 				[FLOW_ROW.kind]: 'link',
 				[FLOW_ROW.source]: link.source.id,
 				[FLOW_ROW.target]: link.target.id,
-				[FLOW_ROW.value]: link.value,
+				[FLOW_ROW.value]: value,
 				[FLOW_ROW.x1]: link.source.column,
 				[FLOW_ROW.x2]: link.target.column,
 				[FLOW_ROW.y1]: link.source.y0 + leaving,
-				[FLOW_ROW.y2]: link.source.y0 + leaving + link.value,
+				[FLOW_ROW.y2]: link.source.y0 + leaving + value,
 				[FLOW_ROW.y3]: link.target.y0 + arriving,
-				[FLOW_ROW.y4]: link.target.y0 + arriving + link.value
-			});
+				[FLOW_ROW.y4]: link.target.y0 + arriving + value,
+				...(group.length > 1 ? { [FLOW_ROW.merged]: group.map((other) => other.row) } : {})
+			};
+			for (const other of group) linkRows.set(other, row);
 		}
 		const nodeRows = nodes.map(
 			(node): Row => ({
@@ -224,15 +270,15 @@ export class FlowArrangement {
 				[FLOW_ROW.kind]: 'node',
 				[FLOW_ROW.node]: node.id,
 				[FLOW_ROW.value]: node.value,
-				[FLOW_ROW.incoming]: node.incoming.map((link) => linkRows.get(link)),
-				[FLOW_ROW.outgoing]: node.outgoing.map((link) => linkRows.get(link)),
+				[FLOW_ROW.incoming]: [...new Set(node.incoming.map((link) => linkRows.get(link)))],
+				[FLOW_ROW.outgoing]: [...new Set(node.outgoing.map((link) => linkRows.get(link)))],
 				[FLOW_ROW.x]: node.column,
 				[FLOW_ROW.y]: (node.y0 + node.y1) / 2,
 				[FLOW_ROW.y1]: node.y0,
 				[FLOW_ROW.y2]: node.y1
 			})
 		);
-		const data = [...nodeRows, ...linkRows.values()];
+		const data = [...nodeRows, ...new Set(linkRows.values())];
 		// Turned a quarter, the columns run down y and the values along x.
 		return vertical
 			? {
@@ -392,12 +438,29 @@ class FlowPlacement {
 		}
 	}
 
-	/** Each node's links in the order of the nodes at their other end, top to bottom, so they do not cross at it. */
+	/**
+	 * Each node's links in the order of the nodes at their other end, top to bottom, so they do not cross at it. Links
+	 * between the same two nodes keep one order at both ends: by the nodes their strands came from, nearest first,
+	 * then by the ones they go on to, so they do not cross each other or further along.
+	 */
 	#sortLinks(): void {
+		const along = (a: Link, b: Link, follow: 'prev' | 'next', end: 'source' | 'target') => {
+			for (let x = a[follow], y = b[follow]; x && y; x = x[follow], y = y[follow]) {
+				const dy = x[end].y0 - y[end].y0;
+				if (dy) return dy;
+			}
+			return 0;
+		};
+		const strands = (a: Link, b: Link) =>
+			Number(!!b.first) - Number(!!a.first) ||
+			(a.key ?? '').localeCompare(b.key ?? '') ||
+			along(a, b, 'prev', 'source') ||
+			along(a, b, 'next', 'target') ||
+			a.index - b.index;
 		for (const column of this.#columns) {
 			for (const node of column) {
-				node.outgoing.sort((a, b) => a.target.y0 - b.target.y0 || a.index - b.index);
-				node.incoming.sort((a, b) => a.source.y0 - b.source.y0 || a.index - b.index);
+				node.outgoing.sort((a, b) => a.target.y0 - b.target.y0 || strands(a, b));
+				node.incoming.sort((a, b) => a.source.y0 - b.source.y0 || strands(a, b));
 			}
 		}
 	}

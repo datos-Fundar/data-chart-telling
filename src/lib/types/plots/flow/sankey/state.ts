@@ -15,6 +15,8 @@ export type SankeyPlotState<TLink extends Record<string, unknown>> = AxisPlotSta
 	nodes?: GraphNodes;
 	/** A table's columns, when the rows are a table's and not the links themselves. */
 	columns?: string[];
+	/** A table's links kept apart by the whole path of each row. */
+	strands?: boolean;
 	/** "data" phase output: the graph the rows make. */
 	graph?: FlowGraph;
 };

@@ -22,6 +22,7 @@ Every plot kind shares one set of props (see [Concepts](concepts.md)). They diff
 | Evolution       | [SparklinePlot](plots/evolution/sparkline.md)    | A small line with its last value, no axes                      | `x`, `y`                                                |
 | Evolution       | [SlopePlot](plots/evolution/slope.md)            | A line per series between two positions                        | a category channel with two values, a value channel     |
 | Part of a whole | [TreemapPlot](plots/part-of-a-whole/treemap.md)  | A tile per row, its area its value, nested by `grouping`       | `value`, `grouping`                                     |
+| Flow            | [SankeyPlot](plots/flow/sankey.md)               | Nodes in columns joined by ribbons, parallel sets and alluvial | `data` as links, or a table with `columns`              |
 | Map             | [GeoPlot](geo.md)                                | A map from GeoJSON or TopoJSON                                 | `data` (see [Maps](geo.md))                             |
 
 All of them accept `data` with `grouping`/`color`, or pre-built `series`.

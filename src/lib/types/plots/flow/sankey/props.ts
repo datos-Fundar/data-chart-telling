@@ -38,6 +38,8 @@ export type SankeyRowContext = KindRowContext<{
 	start?: SankeyLinkEnd;
 	/** Where a link arrives: the column of its target, and the middle of the link there. */
 	end?: SankeyLinkEnd;
+	/** With `strands`, the value of each of the table's columns along the path a link belongs to. */
+	strand?: Record<string, unknown>;
 	/** The links that reach a node, as what the plot knows of each; a link has none. */
 	incoming: SankeyRowContext[];
 	/** The links that leave a node, as what the plot knows of each; a link has none. */
@@ -71,6 +73,7 @@ type SankeyLinksDataProps<
 	value?: Accessor<TLink, number>;
 	nodes?: GraphNodes<TNode>;
 	columns?: never;
+	strands?: never;
 	grouping?: never;
 	color?: FlowColor<TLink>;
 	opacity?: Accessor<TLink, number>;
@@ -87,6 +90,8 @@ type SankeyTableDataProps<TRow extends Record<string, unknown>> = {
 	data: TRow[];
 	series?: never;
 	columns: (keyof TRow & string)[];
+	/** Keeps the links of each distinct path through the columns apart, so a link belongs to one strand. */
+	strands?: boolean;
 	value?: (keyof TRow & string) | ((row: TRow) => number);
 	grouping?: (keyof TRow & string) | (keyof TRow & string)[];
 	from?: never;
