@@ -4,6 +4,7 @@ import {
 	buildMarks,
 	context,
 	isNode,
+	isVertical,
 	nodeWidthOf,
 	stylesOf,
 	titleRoomOf
@@ -105,6 +106,9 @@ function buildTransforms(state: State, env: SankeyPlotEnv): Transform[] {
 	);
 	const padding = styles.nodes?.padding ?? look.nodes.padding;
 	const room = titleRoomOf(state, env);
+	const vertical = isVertical(state);
+	// The values run along the plot's height, or along its width when the columns run down it.
+	const length = vertical ? box.width : box.height;
 	const omitted =
 		graph.end && state.removedSeries?.mode === 'omit'
 			? new Set(state.removedSeries.series.map((series) => series.name))
@@ -133,16 +137,17 @@ function buildTransforms(state: State, env: SankeyPlotEnv): Transform[] {
 		nodes,
 		id: GRAPH_NODE.id as never,
 		column: graph.column as never,
-		...(box.height > room ? { spacing: padding / (box.height - room) } : {}),
+		...(length > room ? { spacing: padding / (length - room) } : {}),
+		...(vertical ? { orientation: 'vertical' as const } : {}),
 		...styles.arrangement
 	} as FlowArrangement;
 	return [...kept, flow, ...(state.transforms ?? [])];
 }
 
 /**
- * The columns as a band scale whose bands are the nodes' px width, the first at the left edge and the last at
- * the right, and the values on y from the top down, with room above them for the columns' names: whatever the
- * author's `scales` leave unset.
+ * The columns as a band scale whose bands are the nodes' px width, the first at the start of the plot and the last
+ * at its end, and the values along the other axis from the top down (from the left, when the columns run down y),
+ * with room beside them for the columns' names: whatever the author's `scales` leave unset.
  */
 function buildFit(state: State, env: SankeyPlotEnv): Partial<Record<'x' | 'y', AxisFit>> {
 	const options = state.processedData?.options ?? {};
@@ -152,13 +157,15 @@ function buildFit(state: State, env: SankeyPlotEnv): Partial<Record<'x' | 'y', A
 		state.width,
 		state.height
 	);
-	const width = Math.min(nodeWidthOf(state, env), box.width);
+	const vertical = isVertical(state);
+	const across = vertical ? box.height : box.width;
+	const width = Math.min(nodeWidthOf(state, env), across);
 	const count = columns.length;
 	const padding =
-		count > 1 && box.width > width
-			? { paddingInner: (box.width - width * count) / (box.width - width), paddingOuter: 0 }
-			: { paddingInner: 0, paddingOuter: width > 0 ? (box.width / width - 1) / 2 : 0 };
-	// The columns' names sit above the values, in px the y scale keeps free: whatever the plot's final height is.
+		count > 1 && across > width
+			? { paddingInner: (across - width * count) / (across - width), paddingOuter: 0 }
+			: { paddingInner: 0, paddingOuter: width > 0 ? (across / width - 1) / 2 : 0 };
+	// The columns' names sit beside the values, in px the value scale keeps free: whatever the plot's final size is.
 	const top = Number.isFinite(height) && height > 0 ? height : 1;
 	const room = titleRoomOf(state, env);
 	const author = state.scales;
@@ -166,16 +173,16 @@ function buildFit(state: State, env: SankeyPlotEnv): Partial<Record<'x' | 'y', A
 		Object.fromEntries(
 			Object.entries(fit).filter(([key]) => (given as Record<string, unknown>)?.[key] === undefined)
 		) as T;
-	return {
-		x: {
-			...own(author.x, { type: 'band', domain: columns, ...padding }),
+	const bands = (given: object | undefined) =>
+		({ ...own(given, { type: 'band', domain: columns, ...padding }), fitted: true }) as AxisFit;
+	const values = (given: object | undefined, inset: 'insetTop' | 'insetLeft') =>
+		({
+			...own(given, { domain: [0, top], ...(room > 0 ? { [inset]: room } : {}) }),
 			fitted: true
-		} as AxisFit,
-		y: {
-			...own(author.y, { domain: [0, top], ...(room > 0 ? { insetTop: room } : {}) }),
-			fitted: true
-		} as AxisFit
-	};
+		}) as AxisFit;
+	return vertical
+		? { x: values(author.x, 'insetLeft'), y: bands(author.y) }
+		: { x: bands(author.x), y: values(author.y, 'insetTop') };
 }
 
 /**
@@ -264,13 +271,16 @@ export function buildSankeyDefaults<TLink extends Record<string, unknown>>(): Ax
 		markers: { marks: buildMarks },
 		hover: {
 			// A node is found at its top, a link where it leaves, halfway across: no two rows share a place.
-			position: () => ({
-				x: ((row: ProcessedRow) => (isNode(row) ? row[FLOW_ROW.x] : row[FLOW_ROW.x1])) as never,
-				y: ((row: ProcessedRow) =>
+			position: (state) => {
+				const column = (row: ProcessedRow) => (isNode(row) ? row[FLOW_ROW.x] : row[FLOW_ROW.x1]);
+				const value = (row: ProcessedRow) =>
 					isNode(row)
 						? Number(row[FLOW_ROW.y1])
-						: (Number(row[FLOW_ROW.y1]) + Number(row[FLOW_ROW.y2])) / 2) as never
-			}),
+						: (Number(row[FLOW_ROW.y1]) + Number(row[FLOW_ROW.y2])) / 2;
+				return isVertical(state)
+					? { x: value as never, y: column as never }
+					: { x: column as never, y: value as never };
+			},
 			// A hovered node lights up its links.
 			related: () =>
 				((row: ProcessedRow) =>
@@ -286,14 +296,29 @@ export function buildSankeyDefaults<TLink extends Record<string, unknown>>(): Ax
 				front: [],
 				active: { fillOpacity: env.cfg.sankey.links.activeFillOpacity }
 			}),
-			shape: (_state, row) =>
-				isNode(row)
+			shape: (state, row) => {
+				const vertical = isVertical(state);
+				if (isNode(row))
+					return vertical
+						? {
+								type: 'bar',
+								role: 'segment',
+								isHorizontal: true,
+								y: FLOW_ROW.x,
+								x1: FLOW_ROW.y1,
+								x2: FLOW_ROW.y2
+							}
+						: { type: 'bar', role: 'segment', x: FLOW_ROW.x, y1: FLOW_ROW.y1, y2: FLOW_ROW.y2 };
+				return vertical
 					? {
-							type: 'bar',
-							role: 'segment',
-							x: FLOW_ROW.x,
-							y1: FLOW_ROW.y1,
-							y2: FLOW_ROW.y2
+							type: 'ribbon',
+							orientation: 'vertical',
+							y1: FLOW_ROW.x1,
+							y2: FLOW_ROW.x2,
+							x1: FLOW_ROW.y1,
+							x2: FLOW_ROW.y2,
+							x3: FLOW_ROW.y3,
+							x4: FLOW_ROW.y4
 						}
 					: {
 							type: 'ribbon',
@@ -303,7 +328,8 @@ export function buildSankeyDefaults<TLink extends Record<string, unknown>>(): Ax
 							y2: FLOW_ROW.y2,
 							y3: FLOW_ROW.y3,
 							y4: FLOW_ROW.y4
-						},
+						};
+			},
 			format: (state) => {
 				const number = NumberFormat.of(NumberFormat.displayOf(state.values), getConfiguration());
 				return ((row: ProcessedRow) => {

@@ -41,12 +41,17 @@ type FlowOptions = {
 	spacing?: number;
 	/** How the nodes of a column are ordered. Defaults to `'auto'`. */
 	order?: FlowOrder;
+	/** The way the columns run: along x (`'horizontal'`, the default) or down y (`'vertical'`), which turns the channels it produces a quarter. */
+	orientation?: 'horizontal' | 'vertical';
 	/** How many passes move the nodes toward the links that join them. Defaults to `6`. */
 	iterations?: number;
 };
 
 /** The options an author gives the flow arrangement, under a plot's `styles.arrangement`. */
 export type FlowArrangementOptions = Pick<FlowOptions, 'columns' | 'order'>;
+
+/** The way a sankey's columns run. */
+export type FlowOrientation = NonNullable<FlowOptions['orientation']>;
 
 /**
  * The flow arrangement of a sankey, as the plot's transforms phase runs it: the links of a graph in named columns

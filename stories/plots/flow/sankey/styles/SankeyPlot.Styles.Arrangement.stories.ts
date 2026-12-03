@@ -46,3 +46,8 @@ export const InputOrder: Story = {
 export const Columns: Story = {
 	args: { styles: { arrangement: { columns: ['sex', 'island', 'species'] } } }
 };
+
+/** `orientation: 'vertical'` runs the columns down the plot: the nodes lie across it and the links flow downward. */
+export const Vertical: Story = {
+	args: { width: 600, height: 620, styles: { orientation: 'vertical' } }
+};

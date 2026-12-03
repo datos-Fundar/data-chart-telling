@@ -21,7 +21,8 @@ import { plotStory } from '../../common/plotStory';
  *   - `'bottom'`
  *   - `'left'`
  *   - `'right'`
- *   - `'inner'`: the left or right edge that faces the plot's middle.
+ *   - `'inner'`: the edge that faces the plot's middle across the category axis - left or right of a bar that
+ *     stands, top or bottom of one that lies.
  *   - `'outer'`: the other one of those two.
  *   - `'tip'`, on a bar: the end its value runs to.
  *   - `'base'`, on a bar: the end at zero.

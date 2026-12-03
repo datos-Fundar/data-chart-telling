@@ -4,7 +4,7 @@ import type { LabelBaseConfig } from '$lib/types/markers/labels/common';
 /** An edge of a shape as it is drawn on the page. */
 export type PageEdge = 'top' | 'bottom' | 'left' | 'right';
 
-/** A side of a shape as the plot's middle sees it: the one facing it across, 'inner', or the one facing away, 'outer'. */
+/** A side of a shape as the plot's middle sees it across its category axis: the one facing it, 'inner', or the one facing away, 'outer'. */
 export type PlotEdge = 'inner' | 'outer';
 
 /** An edge of a shape that runs along a value: the end away from zero, `'tip'`, or the one at zero, `'base'`. */

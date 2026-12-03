@@ -93,16 +93,20 @@ export class PathLayout {
 
 	/**
 	 * The page edge a row's `edge` is: its tip is the end of the shape its value runs to; its inner side the one
-	 * that faces the plot's middle across, its outer side the other one.
+	 * that faces the plot's middle across the category axis (left or right of a bar that stands, top or bottom of
+	 * one that lies), its outer side the other one.
 	 */
 	static #pageEdge(
 		edge: string,
-		{ ends, x }: BoxGeometryOf,
+		{ ends, x, y }: BoxGeometryOf,
 		row: unknown,
 		scales: BoxScales | undefined
 	): PageEdge {
 		if (edge === 'inner' || edge === 'outer') {
-			const inner = PathLayout.#inner(x, row, scales?.x);
+			const inner =
+				ends?.axis === 'x'
+					? PathLayout.#inner('y', y, row, scales?.y)
+					: PathLayout.#inner('x', x, row, scales?.x);
 			return edge === 'inner' ? inner : OPPOSITE[inner];
 		}
 		if (edge !== 'tip' && edge !== 'base') return edge as PageEdge;
@@ -116,18 +120,22 @@ export class PathLayout {
 		return edge === 'tip' ? tip : OPPOSITE[tip];
 	}
 
-	/** The side of a row's shape that faces the plot's middle across: its right while it stands on the left half or at the middle. */
-	static #inner(x: unknown, row: unknown, scale: BoxScales[string]): PageEdge {
-		if (!scale) return 'right';
+	/**
+	 * The side of a row's shape that faces the plot's middle across `axis`: its right (its bottom, across y) while
+	 * it stands on the first half or at the middle.
+	 */
+	static #inner(axis: 'x' | 'y', at: unknown, row: unknown, scale: BoxScales[string]): PageEdge {
+		const [near, far]: [PageEdge, PageEdge] = axis === 'x' ? ['right', 'left'] : ['bottom', 'top'];
+		if (!scale) return near;
 		const value =
-			typeof x === 'function'
-				? (x as (row: unknown) => unknown)(row)
-				: typeof x === 'string' || typeof x === 'symbol'
-					? (row as Record<string | symbol, unknown>)?.[x]
-					: x;
+			typeof at === 'function'
+				? (at as (row: unknown) => unknown)(row)
+				: typeof at === 'string' || typeof at === 'symbol'
+					? (row as Record<string | symbol, unknown>)?.[at]
+					: at;
 		const band = scale.type === 'band' ? Number(scale.fn.bandwidth()) : 0;
-		const at = Number(scale.fn(value)) + band / 2;
-		const [from, to] = (scale.fn.range?.() ?? [at, at]).map(Number);
-		return at <= (from + to) / 2 + 0.5 ? 'right' : 'left';
+		const position = Number(scale.fn(value)) + band / 2;
+		const [from, to] = (scale.fn.range?.() ?? [position, position]).map(Number);
+		return position <= (from + to) / 2 + 0.5 ? near : far;
 	}
 }

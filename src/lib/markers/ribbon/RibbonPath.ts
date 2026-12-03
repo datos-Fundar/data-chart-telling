@@ -18,4 +18,17 @@ export class RibbonPath {
 			`C${c1},${end.to} ${c0},${start.to} ${start.at},${start.to}Z`
 		);
 	}
+
+	/** The SVG path of a ribbon that flows along y, from `start` down to `end`: {@link RibbonPath.horizontal} turned a quarter. */
+	static vertical(start: RibbonEnd, end: RibbonEnd, curvature = 0.5): string {
+		const span = end.at - start.at;
+		const c0 = start.at + span * curvature;
+		const c1 = end.at - span * curvature;
+		return (
+			`M${start.from},${start.at}` +
+			`C${start.from},${c0} ${end.from},${c1} ${end.from},${end.at}` +
+			`L${end.to},${end.at}` +
+			`C${end.to},${c1} ${start.to},${c0} ${start.to},${start.at}Z`
+		);
+	}
 }

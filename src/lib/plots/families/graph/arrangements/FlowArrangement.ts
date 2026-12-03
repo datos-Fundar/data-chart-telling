@@ -81,7 +81,7 @@ export class FlowArrangement {
 		);
 		return {
 			...rest,
-			...FlowArrangement.#rows(graph),
+			...FlowArrangement.#rows(graph, options.orientation === 'vertical'),
 			columns: columns.map((column) => column[0].column),
 			height
 		};
@@ -199,7 +199,7 @@ export class FlowArrangement {
 	}
 
 	/** The rows of the laid-out graph, and the channels that read them. */
-	static #rows({ nodes, links }: { nodes: Node[]; links: Link[] }): Row {
+	static #rows({ nodes, links }: { nodes: Node[]; links: Link[] }, vertical: boolean): Row {
 		const linkRows = new Map<Link, Row>();
 		for (const link of links) {
 			const leaving = FlowPlacement.offset(link, 'outgoing');
@@ -232,17 +232,31 @@ export class FlowArrangement {
 				[FLOW_ROW.y2]: node.y1
 			})
 		);
-		return {
-			data: [...nodeRows, ...linkRows.values()],
-			x: FLOW_ROW.x,
-			y: FLOW_ROW.y,
-			x1: FLOW_ROW.x1,
-			x2: FLOW_ROW.x2,
-			y1: FLOW_ROW.y1,
-			y2: FLOW_ROW.y2,
-			y3: FLOW_ROW.y3,
-			y4: FLOW_ROW.y4
-		};
+		const data = [...nodeRows, ...linkRows.values()];
+		// Turned a quarter, the columns run down y and the values along x.
+		return vertical
+			? {
+					data,
+					x: FLOW_ROW.y,
+					y: FLOW_ROW.x,
+					y1: FLOW_ROW.x1,
+					y2: FLOW_ROW.x2,
+					x1: FLOW_ROW.y1,
+					x2: FLOW_ROW.y2,
+					x3: FLOW_ROW.y3,
+					x4: FLOW_ROW.y4
+				}
+			: {
+					data,
+					x: FLOW_ROW.x,
+					y: FLOW_ROW.y,
+					x1: FLOW_ROW.x1,
+					x2: FLOW_ROW.x2,
+					y1: FLOW_ROW.y1,
+					y2: FLOW_ROW.y2,
+					y3: FLOW_ROW.y3,
+					y4: FLOW_ROW.y4
+				};
 	}
 }
 

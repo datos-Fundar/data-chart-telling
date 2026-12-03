@@ -18,6 +18,8 @@ const ROW_PROPS = [
 	'y2',
 	'y3',
 	'y4',
+	'x3',
+	'x4',
 	'value',
 	'text',
 	'r',

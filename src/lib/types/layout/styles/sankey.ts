@@ -1,6 +1,6 @@
 import type { BarValueLabel, NamedValues, WithValues } from '$lib/types/layout/styles/values';
 import type { ArrangementAwarePlotStylesConfig } from '$lib/types/layout/styles/arrangement';
-import type { FlowArrangementOptions } from '$lib/types/arrangements/flow';
+import type { FlowArrangementOptions, FlowOrientation } from '$lib/types/arrangements/flow';
 import type { FlowEnd } from '$lib/types/plots/families/graph';
 import type { StyleValue } from '$lib/types/layout/styles/base';
 import type { AreaStyle, Gradient } from '$lib/types/plots/styling';
@@ -47,4 +47,9 @@ export type SankeyStylesConfig = WithValues<
 > & {
 	nodes?: SankeyNodeStyle;
 	links?: SankeyLinkStyle;
+	/**
+	 * The way the columns run: left to right (`'horizontal'`, the default) or top to bottom (`'vertical'`), with the
+	 * nodes' bars lying across the plot and the links flowing down. Column names stand to the left of their rows.
+	 */
+	orientation?: FlowOrientation;
 };

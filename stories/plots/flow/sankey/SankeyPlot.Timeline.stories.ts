@@ -58,3 +58,13 @@ export const OverTime: Story = {
 export const ByYear: Story = {
 	args: { ...BASE, width: 940, height: 520, facet: { by: 'year', columns: 2 } }
 };
+
+/** The same, with the columns running down the plot. Every year's values share the scale along x. */
+export const VerticalOverTime: Story = {
+	args: {
+		...BASE,
+		height: 560,
+		timeline: { accessor: 'year' },
+		styles: { orientation: 'vertical' }
+	}
+};

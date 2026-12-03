@@ -160,6 +160,19 @@ describe('flow arrangement', () => {
 		expect(firstLink[FLOW_ROW.x2]).toBe('Right');
 	});
 
+	test("turns its channels a quarter with `orientation: 'vertical'`: the columns on y, the values on x", () => {
+		const out = run({ orientation: 'vertical' });
+		expect(out.x).toBe(FLOW_ROW.y);
+		expect(out.y).toBe(FLOW_ROW.x);
+		expect([out.y1, out.y2]).toEqual([FLOW_ROW.x1, FLOW_ROW.x2]);
+		expect([out.x1, out.x2, out.x3, out.x4]).toEqual([
+			FLOW_ROW.y1,
+			FLOW_ROW.y2,
+			FLOW_ROW.y3,
+			FLOW_ROW.y4
+		]);
+		expect(nodes(out)).toEqual(nodes(run()));
+	});
 	test("keeps the nodes of a column in their own order with `order: 'input'`, else uncrosses them", () => {
 		const data = [
 			{ source: 'A', target: 'Y', value: 5 },

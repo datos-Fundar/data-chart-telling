@@ -17,6 +17,7 @@ import type { Paint } from '$lib/types/plots/styling';
 import { Gradient } from '$lib/markers/utils/Gradient';
 import { isInOrderedRange, resolveSegmentsForShape } from '$lib/plots/utils/segments';
 import { Grouping } from '$lib/utils/grouping';
+import { resolveAccessor } from '$lib/utils/accessors';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type State = SankeyPlotState<any>;
@@ -34,14 +35,34 @@ export const context = (row: ProcessedRow) => RowContext.of<SankeyRowContext>(ro
 export const nodeWidthOf = (state: State, env: SankeyPlotEnv) =>
 	stylesOf(state).nodes?.width ?? env.cfg.sankey.nodes.width;
 
+/** Whether the columns run down y instead of along x. */
+export const isVertical = (state: State) => stylesOf(state).orientation === 'vertical';
+
 /** The line height of a column's name, as a multiple of its font size. */
 const TITLE_LINE_HEIGHT = 1.2;
 
-/** The room at the top of the plot the columns' names take, in px: none while the columns have no names. */
-export const titleRoomOf = (state: State, env: SankeyPlotEnv) =>
-	state.graph?.column === undefined
-		? 0
-		: env.cfg.sankey.fontSize * TITLE_LINE_HEIGHT + env.cfg.sankey.labelGap;
+/** The width of a character of a column's name, as a multiple of its font size, for the room it takes at the left. */
+const TITLE_CHAR_WIDTH = 0.7;
+
+/** The names of the columns, as the nodes name them. */
+function columnNamesOf(state: State): string[] {
+	const column = state.graph?.column;
+	if (column === undefined) return [];
+	const read = resolveAccessor(column as never) as (row: unknown) => unknown;
+	return [...new Set((state.graph?.nodes ?? []).map((node) => String(read(node))))];
+}
+
+/**
+ * The room the columns' names take, in px: above the values while the columns run along x, and to the left of them,
+ * as wide as the longest name, in bold, is guessed to be, while they run down y; none while the columns have no names.
+ */
+export const titleRoomOf = (state: State, env: SankeyPlotEnv) => {
+	if (state.graph?.column === undefined) return 0;
+	const { fontSize, labelGap } = env.cfg.sankey;
+	if (!isVertical(state)) return fontSize * TITLE_LINE_HEIGHT + labelGap;
+	const longest = Math.max(0, ...columnNamesOf(state).map((name) => name.length));
+	return longest * fontSize * TITLE_CHAR_WIDTH + labelGap;
+};
 
 /**
  * What the plot's `segments` set on its nodes and links, the shapes it segments: a node reads the key of its
@@ -84,6 +105,7 @@ export function buildMarks(state: State, env: SankeyPlotEnv): AxisBasedMarkersCo
 	const graph = state.graph!;
 	const look = env.cfg.sankey;
 	const styles = stylesOf(state);
+	const vertical = isVertical(state);
 	const nodes = rows.filter(isNode);
 	const links = rows.filter((row) => !isNode(row));
 	const colorOf = (series: unknown) => state.colorForSeries!(String(series));
@@ -140,12 +162,24 @@ export function buildMarks(state: State, env: SankeyPlotEnv): AxisBasedMarkersCo
 	const ribbon: RibbonMarkerConfig = {
 		type: 'ribbon',
 		data: links,
-		x1: FLOW_ROW.x1 as never,
-		x2: FLOW_ROW.x2 as never,
-		y1: FLOW_ROW.y1 as never,
-		y2: FLOW_ROW.y2 as never,
-		y3: FLOW_ROW.y3 as never,
-		y4: FLOW_ROW.y4 as never,
+		...(vertical
+			? {
+					orientation: 'vertical' as const,
+					y1: FLOW_ROW.x1 as never,
+					y2: FLOW_ROW.x2 as never,
+					x1: FLOW_ROW.y1 as never,
+					x2: FLOW_ROW.y2 as never,
+					x3: FLOW_ROW.y3 as never,
+					x4: FLOW_ROW.y4 as never
+				}
+			: {
+					x1: FLOW_ROW.x1 as never,
+					x2: FLOW_ROW.x2 as never,
+					y1: FLOW_ROW.y1 as never,
+					y2: FLOW_ROW.y2 as never,
+					y3: FLOW_ROW.y3 as never,
+					y4: FLOW_ROW.y4 as never
+				}),
 		curvature: curvature ?? look.links.curvature,
 		...(state.opacity !== undefined ? { opacity: state.opacity as never } : {}),
 		styles: {
@@ -185,9 +219,18 @@ export function buildMarks(state: State, env: SankeyPlotEnv): AxisBasedMarkersCo
 			type: 'bar',
 			role: 'segment',
 			data,
-			x: FLOW_ROW.x as never,
-			y1: FLOW_ROW.y1 as never,
-			y2: FLOW_ROW.y2 as never,
+			...(vertical
+				? {
+						isHorizontal: true,
+						y: FLOW_ROW.x as never,
+						x1: FLOW_ROW.y1 as never,
+						x2: FLOW_ROW.y2 as never
+					}
+				: {
+						x: FLOW_ROW.x as never,
+						y1: FLOW_ROW.y1 as never,
+						y2: FLOW_ROW.y2 as never
+					}),
 			styles: {
 				...style,
 				fill: dim?.fill ?? (Gradient.over(style.fill, color) as string),
@@ -225,6 +268,20 @@ function buildTitles(state: State, env: SankeyPlotEnv): TextMarkerConfig[] {
 	const columns = (state.processedData?.options.columns as string[] | undefined) ?? [];
 	if (state.graph?.column === undefined || !columns.length) return [];
 	const look = env.cfg.sankey;
+	if (isVertical(state))
+		return [
+			{
+				type: 'text',
+				data: columns.map((column) => ({ column })),
+				x: () => 0,
+				y: 'column',
+				text: 'column',
+				textAnchor: 'end',
+				lineAnchor: 'middle',
+				dx: -look.labelGap,
+				styles: { fontSize: look.fontSize, fontWeight: 'bold' }
+			} as TextMarkerConfig
+		];
 	const half = nodeWidthOf(state, env) / 2;
 	const first = columns[0];
 	const last = columns.at(-1);

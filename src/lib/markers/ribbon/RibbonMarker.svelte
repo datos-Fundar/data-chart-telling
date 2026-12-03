@@ -44,6 +44,9 @@
 	const getY2 = $derived(read(marker.y2));
 	const getY3 = $derived(read(marker.y3) ?? getY1);
 	const getY4 = $derived(read(marker.y4) ?? getY2);
+	const getX3 = $derived(read(marker.x3) ?? getX1);
+	const getX4 = $derived(read(marker.x4) ?? getX2);
+	const vertical = $derived(marker.orientation === 'vertical');
 
 	/** A number of `styles` for the row: a value, the field of the rows it names, or a function of the row. */
 	const numberOf = (style: unknown, row: Row, index: number): number | undefined => {
@@ -61,30 +64,38 @@
 	const fill = $derived(Paint.of(rows, styles.fill, channelFill, `${id}-fill`));
 	const stroke = $derived(Paint.of(rows, styles.stroke, undefined, `${id}-stroke`));
 
-	/** Where `value` sits along x: the far edge of its band at the start, the near edge at the end. */
+	/** Where `value` sits along the flow: the far edge of its band at the start, the near edge at the end. */
 	const along = (value: unknown, side: 'start' | 'end') => {
-		const scale = plot.scales.x;
+		const scale = vertical ? plot.scales.y : plot.scales.x;
 		const at = Number(scale.fn(value as never));
 		return scale.type === 'band' && side === 'start' ? at + scale.fn.bandwidth() : at;
 	};
-	const across = (value: unknown) => Number(plot.scales.y.fn(value as never));
+	const across = (value: unknown) =>
+		Number((vertical ? plot.scales.x : plot.scales.y).fn(value as never));
 
 	/** A row's ribbon as a path, or `undefined` when one of its ends is off the scales. */
 	function pathOf(row: Row, index: number): string | undefined {
-		if (!getX1 || !getX2 || !getY1 || !getY2 || !getY3 || !getY4) return undefined;
+		const [leave, arrive] = vertical ? [getY1, getY2] : [getX1, getX2];
+		const [leaveFrom, leaveTo, arriveFrom, arriveTo] = vertical
+			? [getX1, getX2, getX3, getX4]
+			: [getY1, getY2, getY3, getY4];
+		if (!leave || !arrive || !leaveFrom || !leaveTo || !arriveFrom || !arriveTo) return undefined;
 		const inset = numberOf(styles.inset, row, index) ?? 0;
 		const start: RibbonEnd = {
-			at: along(getX1(row), 'start') + (numberOf(styles.insetStart, row, index) ?? inset),
-			from: across(getY1(row)),
-			to: across(getY2(row))
+			at: along(leave(row), 'start') + (numberOf(styles.insetStart, row, index) ?? inset),
+			from: across(leaveFrom(row)),
+			to: across(leaveTo(row))
 		};
 		const end: RibbonEnd = {
-			at: along(getX2(row), 'end') - (numberOf(styles.insetEnd, row, index) ?? inset),
-			from: across(getY3(row)),
-			to: across(getY4(row))
+			at: along(arrive(row), 'end') - (numberOf(styles.insetEnd, row, index) ?? inset),
+			from: across(arriveFrom(row)),
+			to: across(arriveTo(row))
 		};
 		const ends = [start.at, start.from, start.to, end.at, end.from, end.to];
-		return ends.every(Number.isFinite) ? RibbonPath.horizontal(start, end, curvature) : undefined;
+		if (!ends.every(Number.isFinite)) return undefined;
+		return vertical
+			? RibbonPath.vertical(start, end, curvature)
+			: RibbonPath.horizontal(start, end, curvature);
 	}
 </script>
 
