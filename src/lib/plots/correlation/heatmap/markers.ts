@@ -3,8 +3,10 @@ import { DisabledStyle } from '$lib/layout/legend/DisabledStyle';
 import { resolveAccessor } from '$lib/utils/accessors';
 import { merge } from '$lib/utils/merge';
 import { SERIES_KEY } from '$lib/phases/transforms/TransformsPhase';
+import { isInOrderedRange, resolveSegmentsForShape } from '$lib/plots/utils/segments';
 
 import type { ProcessedChannel } from '$lib/types/phases';
+import type { Area } from '$lib/types/plots/segments/config';
 import type { AxisValue } from '$lib/types/layout/mapping';
 import type { CellSegmentStyle } from '$lib/types/plots/segments/common';
 import type { CellMarkerConfig } from '$lib/types/markers/common';
@@ -44,48 +46,33 @@ export function buildMarks<TData extends Record<string, unknown>>(
 	const getX = readChannel<TData>(processed.channels.x);
 	const getY = readChannel<TData>(processed.channels.y);
 
+	/** The categories of an axis, in the order its bands run: the author's `domain`, else the order the cells list them. */
+	const orderOf = (domain: unknown, get: (d: TData) => AxisValue) =>
+		(Array.isArray(domain) ? domain : [...new Set(rows.map(get))]).map(String);
+	const xOrder = orderOf(state.scales.x?.domain, getX);
+	const yOrder = orderOf(state.scales.y?.domain, getY);
+
 	/**
-	 * A catch-all (no `areas`) always matches, so evaluating segments in plain
-	 * array order and merging every match - as this used to do - makes a
-	 * catch-all listed *after* an area-specific one (the documented, and only
-	 * demonstrated, convention: baseline first, highlight second) overwrite it
-	 * on every cell, since it's applied last unconditionally. Area-specific
-	 * segments must always win over the catch-all regardless of list order -
-	 * so the catch-all is applied once as the baseline, and only
-	 * area-specific segments can override it on top, mirroring the same
-	 * catch-all/area-specific priority every other plot kind's segments
-	 * already follow (see `resolveSeriesSegments` in `utils/segments.ts`).
+	 * What the plot's `segments` set on each cell, the shape it segments: a cell reads the key of its series, and an
+	 * area covers it when its column and row fall in the area's ranges, in the order of the categories.
 	 */
-	const segList = segments?.default ?? [];
 	const segStyleMap = (() => {
 		const map = new Map<string, CellSegmentStyle>();
-		if (!segList.length) return map;
-		const catchAll = segList.find((s) => !s.areas || s.areas.length === 0);
-		const areaSegs = segList.filter((s) => s.areas && s.areas.length > 0);
 		for (const d of rows) {
-			const cx = getX(d) as AxisValue;
-			const cy = getY(d) as AxisValue;
-			const key = `${String(cx)}::${String(cy)}`;
-			if (!map.has(key)) {
-				let styles: CellSegmentStyle = catchAll?.styles ? { ...catchAll.styles } : {};
-				for (const seg of areaSegs) {
-					const matches = seg.areas!.some((area) => {
-						/* eslint-disable @typescript-eslint/no-explicit-any */
-						const xOk =
-							!area.x ||
-							((area.x.from === undefined || (cx as any) >= area.x.from) &&
-								(area.x.to === undefined || (cx as any) <= area.x.to));
-						const yOk =
-							!area.y ||
-							((area.y.from === undefined || (cy as any) >= area.y.from) &&
-								(area.y.to === undefined || (cy as any) <= area.y.to));
-						/* eslint-enable @typescript-eslint/no-explicit-any */
-						return xOk && yOk;
-					});
-					if (matches) styles = { ...styles, ...seg.styles };
-				}
-				map.set(key, styles);
-			}
+			const key = `${String(getX(d))}::${String(getY(d))}`;
+			if (map.has(key)) continue;
+			const covers = (area: Area) =>
+				isInOrderedRange(xOrder, area.x, String(getX(d))) &&
+				isInOrderedRange(yOrder, area.y, String(getY(d)));
+			map.set(
+				key,
+				Object.assign(
+					{},
+					...resolveSegmentsForShape(segments ?? {}, [String(d[SERIES_KEY])], covers).map(
+						(segment) => segment.styles
+					)
+				)
+			);
 		}
 		return map;
 	})();

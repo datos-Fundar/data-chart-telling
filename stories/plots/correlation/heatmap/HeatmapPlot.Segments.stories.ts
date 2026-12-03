@@ -41,8 +41,8 @@ const SERIES = [
 
 // ── Stories ───────────────────────────────────────────────────────────────────
 // Heatmap segments use the `'default'` key - heatmaps have no named series.
-// `from`/`to` compare category values lexicographically, so islands fall in
-// alphabetical order: Biscoe, Dream, Torgersen.
+// `from`/`to` range over the categories in the order the axis lays them out: its
+// `scales.x.domain`, else the order the data lists them.
 
 /**
  * Highlight a region - outlines the Adelie cells of a range of islands.

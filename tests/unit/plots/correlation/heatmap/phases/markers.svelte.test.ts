@@ -101,6 +101,45 @@ describe('buildMarkers - segment catch-all vs area-specific priority', () => {
 	});
 });
 
+describe('buildMarkers - segments by shape', () => {
+	const ROWS: Row[] = [
+		{ row: 'X', col: 'Z', value: 10 },
+		{ row: 'X', col: 'M', value: 20 },
+		{ row: 'X', col: 'A', value: 30 }
+	];
+	const withRows = (segments: HeatmapPlotState<Row>['segments']) =>
+		build({
+			flat: ROWS,
+			segments,
+			resolvedSeries: [{ name: 'cells', x: 'col', y: 'row', data: ROWS }]
+		});
+
+	test('an area ranges over the categories in the order their bands run', () => {
+		const markers = withRows({
+			default: [{ areas: [{ x: { from: 'Z', to: 'M' } }], styles: { stroke: 'red' } }]
+		});
+		const outlined = markers
+			.filter((m) => m.styles?.stroke === 'red')
+			.flatMap((m) => m.data as Row[]);
+		expect(outlined.map((d) => d.col).sort()).toEqual(['M', 'Z']);
+	});
+
+	test("the author's domain orders the categories", () => {
+		const markers = build({
+			flat: ROWS,
+			scales: { x: { domain: ['A', 'M', 'Z'] } },
+			segments: {
+				default: [{ areas: [{ x: { from: 'A', to: 'M' } }], styles: { stroke: 'red' } }]
+			},
+			resolvedSeries: [{ name: 'cells', x: 'col', y: 'row', data: ROWS }]
+		});
+		const outlined = markers
+			.filter((m) => m.styles?.stroke === 'red')
+			.flatMap((m) => m.data as Row[]);
+		expect(outlined.map((d) => d.col).sort()).toEqual(['A', 'M']);
+	});
+});
+
 describe('buildMarkers - legend range dimming', () => {
 	test('a cell outside the active range gets the disabled-style override', () => {
 		const markers = build(
