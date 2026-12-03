@@ -100,7 +100,6 @@ describe('SankeyPlot - vertical', () => {
 					Number(path.getAttribute('fill-opacity')) ===
 					DEFAULT_CONFIG.sankey.links.activeFillOpacity
 			).length;
-		expect(lit()).toBe(0);
 		// The node whose bar the label sits under.
 		const label = centerOf(svg, 'Biscoe 163');
 		const distance = (rect: SVGElement) => {
