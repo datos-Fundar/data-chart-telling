@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - **A `point` (or other discrete) axis over numbers keeps every category.** Its domain was taken as the two ends of the values when a marker had rows of its own, or when facets or a timeline shared it, so only the first and last were left and the lines between them were not drawn.
+- **A line's first draw no longer logs `translate(NaN, NaN)`.** The explicit ticks of an axis (those of `edgeTicks`) are handed to it once its scale can place them.
 
 ## [1.20.5] - 2026-11-20
 

@@ -325,9 +325,11 @@
 	});
 </script>
 
+<!-- svelteplot draws once before any mark registers, on a `[NaN, NaN]` domain: ticks handed to it then have no place to go. -->
 {#snippet axisX()}
+	{@const ready = Number.isFinite(plot.scales.x.fn?.(plot.scales.x.domain[0]))}
 	<AxisX
-		ticks={(xEdgeTicks?.ticks ?? tickValues?.x) as string[] | undefined}
+		ticks={(ready ? (xEdgeTicks?.ticks ?? tickValues?.x) : undefined) as string[] | undefined}
 		{...turned}
 		tickCount={xTickCount}
 		interval={xTickInterval}
@@ -343,8 +345,9 @@
 	<g bind:this={xAxisEl}>{@render axisX()}</g>
 {/if}
 {#snippet axisY()}
+	{@const ready = Number.isFinite(plot.scales.y.fn?.(plot.scales.y.domain[0]))}
 	<AxisY
-		ticks={(yEdgeTicks?.ticks ?? tickValues?.y) as string[] | undefined}
+		ticks={(ready ? (yEdgeTicks?.ticks ?? tickValues?.y) : undefined) as string[] | undefined}
 		tickFormat={multilineY ? () => '' : undefined}
 		tickCount={yTickCount}
 		interval={yTickInterval}
