@@ -106,6 +106,8 @@ export class ScalesPhase<
 
 		for (const axis of AXES) {
 			if (axes?.bands.includes(axis) || scales[axis]?.domain) continue;
+			// A discrete axis's domain is its list of categories, not two ends: svelteplot collects them from every mark.
+			if (DISCRETE_TYPES.has(scales[axis]?.type ?? '')) continue;
 			const derived = MarkerAxisValues.of(markers, axis);
 			const ranged = POSITION_CHANNELS[axis]
 				.slice(1)

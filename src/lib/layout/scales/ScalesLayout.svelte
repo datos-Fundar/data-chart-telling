@@ -261,6 +261,51 @@
 		$autoMarginLeft.delete(marginId);
 	});
 
+	// svelteplot measures its y tick labels through references it loses when a tick takes the place of a removed one
+	// (seen as the plot settles on fewer ticks): the widest label is then left out and cut off. So they are measured
+	// here too, off the DOM. svelteplot takes the widest need, so this one only adds what its own reading misses.
+	let yAxisEl: SVGGElement | undefined = $state();
+	const yLabelsMarginId = 'dct-y-labels-' + Math.random().toString(36).slice(2);
+	$effect(() => {
+		const el = yAxisEl;
+		if (!el) return;
+		const size = scales?.y?.tickSize ?? cfg.axis.yTickSize;
+		const padding = scales?.y?.tickPadding ?? cfg.axis.yTickPadding;
+		let frame: number | undefined;
+		let cancelled = false;
+		let written: string | undefined;
+		const measure = () => {
+			frame = undefined;
+			const labels = [...el.querySelectorAll('g.tick text')];
+			if (!labels.length) return;
+			const widest = Math.max(...labels.map((label) => label.getBoundingClientRect().width));
+			const wanted = Math.ceil(widest) + Math.max(0, size + padding);
+			// The same labels measure a hair apart depending on where they are drawn: for them the room only grows,
+			// or it would go back and forth for ever (see `PlotMargins`).
+			const text = labels.map((label) => label.textContent).join('\n');
+			const held = text === written ? ($autoMarginLeft.get(yLabelsMarginId) ?? 0) : 0;
+			written = text;
+			const next = Math.max(held, wanted);
+			if ($autoMarginLeft.get(yLabelsMarginId) !== next) $autoMarginLeft.set(yLabelsMarginId, next);
+		};
+		const schedule = () => {
+			if (!cancelled) frame ??= requestAnimationFrame(measure);
+		};
+		// Ticks come, go and change their text; moving them, which the margin itself does, is not watched.
+		const observer = new MutationObserver(schedule);
+		observer.observe(el, { childList: true, characterData: true, subtree: true });
+		// Text measures right only once its fonts load.
+		(document.fonts?.ready ?? Promise.resolve()).then(schedule);
+		return () => {
+			cancelled = true;
+			observer.disconnect();
+			if (frame !== undefined) cancelAnimationFrame(frame);
+		};
+	});
+	$effect(() => () => {
+		$autoMarginLeft.delete(yLabelsMarginId);
+	});
+
 	// The top y tick's label is centered on the plot's top edge, so it reaches
 	// half its height above it - more than svelteplot's own 5px `'auto'` top margin.
 	const { autoMarginTop } = getContext<{ autoMarginTop: Writable<Map<string, number>> }>(
@@ -325,9 +370,11 @@
 	});
 </script>
 
+<!-- svelteplot draws once before any mark registers, on a `[NaN, NaN]` domain: ticks handed to it then have no place to go. -->
 {#snippet axisX()}
+	{@const ready = Number.isFinite(plot.scales.x.fn?.(plot.scales.x.domain[0]))}
 	<AxisX
-		ticks={(xEdgeTicks?.ticks ?? tickValues?.x) as string[] | undefined}
+		ticks={(ready ? (xEdgeTicks?.ticks ?? tickValues?.x) : undefined) as string[] | undefined}
 		{...turned}
 		tickCount={xTickCount}
 		interval={xTickInterval}
@@ -343,8 +390,9 @@
 	<g bind:this={xAxisEl}>{@render axisX()}</g>
 {/if}
 {#snippet axisY()}
+	{@const ready = Number.isFinite(plot.scales.y.fn?.(plot.scales.y.domain[0]))}
 	<AxisY
-		ticks={(yEdgeTicks?.ticks ?? tickValues?.y) as string[] | undefined}
+		ticks={(ready ? (yEdgeTicks?.ticks ?? tickValues?.y) : undefined) as string[] | undefined}
 		tickFormat={multilineY ? () => '' : undefined}
 		tickCount={yTickCount}
 		interval={yTickInterval}
@@ -357,7 +405,7 @@
 {#if scales?.y?.axisDisplay === 'hidden'}
 	<g style:visibility="hidden">{@render axisY()}</g>
 {:else if scales?.y?.axisDisplay !== 'none'}
-	{@render axisY()}
+	<g bind:this={yAxisEl}>{@render axisY()}</g>
 	{#if multilineY}
 		<MultilineYTicks
 			ticks={multilineY.ticks}

@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.20.6] - 2026-12-23
+
+### Fixed
+
+- **A `point` (or other discrete) axis over numbers keeps every category.** Its domain was taken as the two ends of the values when a marker had rows of its own, or when facets or a timeline shared it, so only the first and last were left and the lines between them were not drawn.
+- **A line's first draw no longer logs `translate(NaN, NaN)`.** The explicit ticks of an axis (those of `edgeTicks`) are handed to it once its scale can place them.
+- **The widest y tick label is no longer cut off.** With Svelte 5.63, an axis that ends up with fewer ticks than it was first drawn with could keep a margin measured without its widest label (`100` showing as `00`), in any plot with a numeric y axis, depending on its height.
+
 ## [1.20.5] - 2026-11-20
 
 ### Added

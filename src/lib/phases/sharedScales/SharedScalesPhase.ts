@@ -17,6 +17,9 @@ import type {
 	SharedScalesOptions
 } from '$lib/types/phases';
 import type { AxisBasedScalesConfig, NiceOption } from '$lib/types/layout/scales';
+import { DISCRETE_SCALE_TYPES } from '$lib/types/layout/scales';
+
+const DISCRETE_TYPES = new Set<string>(DISCRETE_SCALE_TYPES);
 
 /** A channel slices can share a domain on. */
 type SharedChannel = AxisChannelName | 'color';
@@ -34,7 +37,7 @@ type SharedScalesState = FacetStageState & {
 	axes?: PlotAxes;
 	processedData?: ProcessedData;
 	markers?: object[];
-	scales?: Partial<Record<AxisChannelName, { nice?: NiceOption; sort?: unknown }>>;
+	scales?: Partial<Record<AxisChannelName, { nice?: NiceOption; sort?: unknown; type?: string }>>;
 	sharedScales?: Record<string, AxisBasedScalesConfig<never>>;
 	holdFree?: AxisChannelName[];
 };
@@ -84,7 +87,11 @@ export class SharedScalesPhase<TState extends SharedScalesState, TEnv> implement
 			)
 		]);
 		const layout = {
-			band: [...(state.axes?.bands ?? [])],
+			// A discrete axis is shared as a band is, by every category, even over numbers.
+			band: (['x', 'y'] as const).filter(
+				(axis) =>
+					state.axes?.bands.includes(axis) || DISCRETE_TYPES.has(state.scales?.[axis]?.type ?? '')
+			),
 			zero: this.#scales.zeroAxes(state),
 			dataOrder: this.#scales.keepsDataOrder
 		};
