@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.20.6] - 2026-12-23
+
+### Fixed
+
+- **A `point` (or other discrete) axis over numbers keeps every category.** Its domain was taken as the two ends of the values when a marker had rows of its own, or when facets or a timeline shared it, so only the first and last were left and the lines between them were not drawn.
+
 ## [1.20.5] - 2026-11-20
 
 ### Added

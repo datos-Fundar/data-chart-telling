@@ -177,3 +177,35 @@ describe('ScalesPhase - the axes it names', () => {
 		expect(new ScalesPhase({ bandOrder: 'data' }).keepsDataOrder).toBe(true);
 	});
 });
+
+describe('ScalesPhase - a point axis over numbers', () => {
+	const rows: Row[] = [2019, 2020, 2021].map((year, i) => ({ year, v: i, panel: 'a' }));
+	const props = {
+		data: rows,
+		x: 'year',
+		y: 'v',
+		scales: { x: { type: 'point' } }
+	};
+
+	test('a marker with rows of its own does not cut the categories to the two ends', () => {
+		const markers = [{ type: 'dot', data: [rows[0]], x: 'year', y: 'v' }];
+		// Unset, or every year: a `[2019, 2021]` domain is two categories, and 2020 has nowhere to go.
+		expect(build({}, { ...props, markers }).x?.domain).toBeUndefined();
+	});
+
+	test('nor does sharing it across the panels of a facet', () => {
+		const state = Pipeline.ofAxisKind({ markers: { marks: () => [] } } as never).run(
+			{
+				width: 400,
+				height: 300,
+				segments: {},
+				markers: [],
+				facet: { by: 'panel' },
+				...props
+			} as never,
+			{ cfg: DEFAULT_CONFIG }
+		) as unknown as { sharedScales: Record<string, { x?: Row }> };
+		const domains = Object.values(state.sharedScales).map((scales) => scales.x?.domain);
+		expect(domains).toEqual([[2019, 2020, 2021]]);
+	});
+});
