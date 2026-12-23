@@ -124,7 +124,7 @@
 		"prettier-plugin-svelte": "^3.5.1",
 		"publint": "^0.3.18",
 		"storybook": "^10.4.1",
-		"svelte": "^5.55.2",
+		"svelte": "^5.63.0",
 		"svelte-check": "^4.4.6",
 		"svelteplot": "^0.14.0",
 		"topojson-client": "^3.1.0",
